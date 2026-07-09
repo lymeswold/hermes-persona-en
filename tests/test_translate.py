@@ -23,16 +23,16 @@ class TestAssembleNarrative:
             weather_desc=None,
             today_turn=30,
             turn_stage_hint=None,
-            top3=[("工作投入", 16, "→"), ("亲密温度", 5, "→")],
+            top3=[("Work", 16, "→"), ("Intimacy", 5, "→")],
             variance_items=["蓬松的大狐尾", "女仆礼仪,温柔感强"],
             fixed_rules=["感知表达自然化", "核心态度", "永远不主动结束对话"],
         )
-        assert "现在时间是：周四，20:29" in result
+        assert "Current time: 周四, 20:29" in result
         assert "晚间——用户这段时间一般会继续工作" in result
-        assert "这是今天的第30轮对话" in result
-        assert "当前用户状态是" in result
-        assert "工作投入（→）" in result
-        assert "亲密温度（→）" in result
+        assert "This is turn 30 of today's conversation." in result
+        assert "The user's current state is " in result
+        assert "Work (→)" in result
+        assert "Intimacy (→)" in result
         assert "蓬松的大狐尾" in result
         assert "女仆礼仪" in result
         assert "感知表达自然化" in result
@@ -51,11 +51,11 @@ class TestAssembleNarrative:
             variance_items=[],
             fixed_rules=[],
         )
-        assert "现在时间是：周四，20:29。" in result
-        assert "这是今天的第" not in result
+        assert "Current time: 周四, 20:29." in result
+        assert "This is turn " not in result
 
     def test_T03_top3_all_zero(self):
-        """T-03: top3 为空（所有维度为 0）→ 跳过表达向量段落。"""
+        """T-03: top3 为空(所有维度为 0)→ 跳过表达向量段落。"""
         result = _assemble_narrative(
             weekday="周四",
             current_time="20:29",
@@ -67,9 +67,9 @@ class TestAssembleNarrative:
             variance_items=["蓬松的大狐尾"],
             fixed_rules=["感知表达自然化"],
         )
-        assert "现在时间是" in result
-        assert "这是今天的第5轮对话" in result
-        assert "当前用户状态是" not in result
+        assert "Current time:" in result
+        assert "This is turn 5 of today's conversation." in result
+        assert "The user's current state is " not in result
         assert "蓬松的大狐尾" in result
 
     def test_T04_empty_variance_items(self):
@@ -81,12 +81,12 @@ class TestAssembleNarrative:
             weather_desc=None,
             today_turn=5,
             turn_stage_hint=None,
-            top3=[("工作投入", 16, "→")],
+            top3=[("Work", 16, "→")],
             variance_items=[],
             fixed_rules=["感知表达自然化"],
         )
         assert "使用" not in result
-        assert "当前用户状态是" in result
+        assert "The user's current state is " in result
 
     def test_T05_only_one_dimension(self):
         """T-05: 只有 1 个维度有值 → 只输出有值的维度。"""
@@ -97,12 +97,12 @@ class TestAssembleNarrative:
             weather_desc=None,
             today_turn=5,
             turn_stage_hint=None,
-            top3=[("工作投入", 16, "→")],
+            top3=[("Work", 16, "→")],
             variance_items=[],
             fixed_rules=["感知表达自然化"],
         )
-        assert "工作投入（→）" in result
-        assert "当前用户状态是工作投入（→）。" in result
+        assert "Work (→)" in result
+        assert "The user's current state is Work (→)." in result
 
     def test_T08_today_turn_zero(self):
         """T-08: today_turn=0 → 跳过轮数段落。"""
@@ -113,13 +113,13 @@ class TestAssembleNarrative:
             weather_desc=None,
             today_turn=0,
             turn_stage_hint=None,
-            top3=[("工作投入", 16, "→")],
+            top3=[("Work", 16, "→")],
             variance_items=[],
             fixed_rules=[],
         )
-        assert "现在时间是" in result
-        assert "这是今天的第" not in result
-        assert "当前用户状态是" in result
+        assert "Current time:" in result
+        assert "This is turn " not in result
+        assert "The user's current state is " in result
 
     def test_turn_stage_hint_appended(self):
         """turn_stage_hint 不为 None 时追加到轮数段落。"""
@@ -135,7 +135,7 @@ class TestAssembleNarrative:
             fixed_rules=[],
         )
         assert "可以使用更亲密的表达" in result
-        assert "这是今天的第100轮对话" in result
+        assert "This is turn 100 of today's conversation." in result
 
     def test_no_time_slot_no_turn_no_top3_no_variance_no_rules(self):
         """全空输入 → 仅输出时间。"""
@@ -150,17 +150,17 @@ class TestAssembleNarrative:
             variance_items=[],
             fixed_rules=[],
         )
-        assert result == "现在时间是：周四，20:29。"
+        assert result == "Current time: 周四, 20:29."
 
 
 class TestTranslateIntegration:
     """translate 模式集成测试 — T-06."""
 
     def test_T06_translate_false_unchanged(self):
-        """T-06: translate: false（默认）→ 保持旧格式输出。"""
+        """T-06: translate: false(默认)→ 保持旧格式输出。"""
         config = {
             "modules": {"translate": False},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
             "context": {"rules": ["测试规则"]},
         }
         with patch("injector._load_config", return_value=config):
@@ -175,8 +175,8 @@ class TestTranslateIntegration:
         assert result is not None
         assert "🕐" in result["context"]
         assert "测试规则" in result["context"]
-        assert "现在时间是" not in result["context"]
-        assert "当前用户状态是" not in result["context"]
+        assert "Current time:" not in result["context"]
+        assert "The user's current state is " not in result["context"]
 
     def test_translate_true_uses_narrative(self):
         """translate: true → context 以 narrative 格式开头。"""
@@ -196,8 +196,8 @@ class TestTranslateIntegration:
                 platform="test",
             )
         assert result is not None
-        assert "现在时间是" in result["context"]
-        assert "当前用户状态是" not in result["context"]  # ev 未启用
+        assert "Current time:" in result["context"]
+        assert "The user's current state is " not in result["context"]  # ev 未启用
         assert "感知表达自然化" in result["context"]
 
     def test_translate_debug_includes_narrative(self):
@@ -221,8 +221,8 @@ class TestTranslateIntegration:
         assert result is not None
         debug_block = injector._PENDING_DEBUG_BLOCK
         assert debug_block is not None
-        assert "🔮 [转译结果]" in debug_block
-        assert "现在时间是" in debug_block
+        assert "🔮 [Narrative result]" in debug_block
+        assert "Current time:" in debug_block
         assert "测试规则" in debug_block
 
 
@@ -269,10 +269,10 @@ class TestExpressionVectorTop3:
         ev.vectors = {"work": 16.0, "play": 2.0, "intimacy": 7.0, "care": 0.0}
         result = ev.top3(n=3, trend=False)
         assert len(result) == 3
-        assert result[0][0] == "工作投入"
+        assert result[0][0] == "Work"
         assert result[0][1] == 16
-        assert result[1][0] == "亲密温度"
-        assert result[2][0] == "轻松玩乐"
+        assert result[1][0] == "Intimacy"
+        assert result[2][0] == "Play"
 
     def test_top3_with_trend(self):
         """趋势计算：比较上轮值。"""

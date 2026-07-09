@@ -99,7 +99,7 @@ class TestUpdateAlgorithm:
             assert ev.vectors[dim] >= 0.0
 
     def test_EV06_consecutive_hits_accumulate(self, ev):
-        """EV-06: 连续 3 次命中 work → 1+0.95+0.9025=2.8525（含 0.95 衰减）。"""
+        """EV-06: 连续 3 次命中 work → 1+0.95+0.9025=2.8525(含 0.95 衰减)。"""
         for _ in range(3):
             ev.update("写代码", "s1")
         assert ev.vectors["work"] == pytest.approx(2.8525)
@@ -317,7 +317,7 @@ class TestDiskPersistence:
         }
         ev2 = _ExpressionVector(cfg2)
         ev2.load()
-        assert ev2.vectors["work"] == 1.95   # 保留（含 0.95 衰减）
+        assert ev2.vectors["work"] == 1.95   # 保留(含 0.95 衰减)
         assert ev2.vectors["future"] == 0.0  # 新维度初始 0
 
     def test_PERS06_load_removed_dimension(self, tmp_ev_path):
@@ -366,21 +366,21 @@ class TestFormatInject:
         ev.update("代码陪伴愿景", "s1")
         result = ev.format_inject(22)
         # 按字母序: future < intimacy < work
-        assert "📊 [表达向量]" in result
+        assert "📊 [Expression Vector]" in result
         assert "future:" in result
         assert "intimacy:" in result
         assert "work:" in result
-        assert "| 第 22 轮" in result
+        assert "| Turn 22" in result
         assert result.index("future:") < result.index("intimacy:")
         assert result.index("intimacy:") < result.index("work:")
 
     def test_FMT02_all_zeros(self, ev):
-        """FMT-02: 全零值仍显示（0 具有信号意义）。"""
+        """FMT-02: 全零值仍显示(0 具有信号意义)。"""
         result = ev.format_inject(1)
         assert "future:0" in result
         assert "intimacy:0" in result
         assert "work:0" in result
-        assert "| 第 1 轮" in result
+        assert "| Turn 1" in result
 
     def test_FMT03_float_rounding(self, ev):
         """FMT-03: 浮点值四舍五入。含 0.95 衰减→ work=1.3525 → int(round(1.3525)) = 1。"""
@@ -396,7 +396,7 @@ class TestFormatInject:
 
 
 class TestTraceLogging:
-    """trace 日志：update() 前后记录向量变化（DEBUG 级别）。"""
+    """trace 日志：update() 前后记录向量变化(DEBUG 级别)。"""
 
     def test_trace_logging(self, caplog, ev):
         """update 后 logger 在 DEBUG 级别输出变化的维度。"""
@@ -410,7 +410,7 @@ class TestTraceLogging:
         assert "work:" in caplog.text
 
     def test_trace_logging_no_change(self, caplog, ev):
-        """空消息→所有维度从 0 衰减为 0（不变）→ 无日志。"""
+        """空消息→所有维度从 0 衰减为 0(不变)→ 无日志。"""
         caplog.set_level(logging.DEBUG, logger="hermes_tool_slimmer.expression_vector")
 
         ev.update("", "s1")
@@ -470,7 +470,7 @@ class TestVectorHistory:
         ev2 = _ExpressionVector(cfg)
         ev2.load()
         assert len(ev2.vector_history) == 500
-        # 最早应该是 turn 101（前 100 条被丢弃）
+        # 最早应该是 turn 101(前 100 条被丢弃)
         assert ev2.vector_history[0]["turn"] == 101
         assert ev2.vector_history[-1]["turn"] == 600
 
@@ -496,10 +496,10 @@ class TestVectorHistory:
 
 
 class TestVectorHistoryBackwardCompat:
-    """向后兼容：旧数据（无 vector_history 字段）可正常加载。"""
+    """向后兼容：旧数据(无 vector_history 字段)可正常加载。"""
 
     def test_vector_history_backward_compat(self, tmp_ev_path):
-        """旧格式 JSON（无 vector_history/turn_counter）初始化空历史。"""
+        """旧格式 JSON(无 vector_history/turn_counter)初始化空历史。"""
         old_data = {
             "version": 1,
             "session_id": "old_sess",
@@ -546,7 +546,7 @@ class TestBackgroundMessageFilter:
         assert _is_background_message(msg) is True
 
     def test_BG03_boundary_exactly_two(self):
-        """BG-03: 恰好2个特征词 → True（密度边界）"""
+        """BG-03: 恰好2个特征词 → True(密度边界)"""
         msg = "x" * 300 + "\nclaude -p 'test'\nexit code: 0\n" + "x" * 300
         assert _is_background_message(msg) is True
 
@@ -720,7 +720,7 @@ class TestDecay:
         assert ev.score_rules["work"] == (1.0, -0.5, 1.0, 0.95)
 
     def test_DC04_decay_one_turns_off(self, tmp_path):
-        """DC-04: decay_factor=1.0 关闭衰减（旧行为保留）"""
+        """DC-04: decay_factor=1.0 关闭衰减(旧行为保留)"""
         ev_path = tmp_path / "ev_dc4.json"
         cfg = {
             "dimensions": {"work": ["代码"]},
@@ -749,7 +749,7 @@ class TestDecay:
         assert ev.vectors["work"] == 0.0  # 0.1*0.5 + (-0.5) = -0.45 → max(0,)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SPEC-006: _KeywordMatcher 测试（jieba 分词 + 同义词扩展 + 否定检测）
+# SPEC-006: _KeywordMatcher 测试(jieba 分词 + 同义词扩展 + 否定检测)
 # ═══════════════════════════════════════════════════════════════════════════════
 
 

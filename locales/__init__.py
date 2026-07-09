@@ -2,8 +2,8 @@
 
 Design:
 - Translations are preloaded into memory at plugin registration time
-- Missing keys fall back to hardcoded Chinese (current behavior)
-- Missing locale files fall back to Chinese
+- Missing keys fall back to hardcoded English (current behaviour)
+- Missing locale files fall back to English
 - _t(key, **kwargs) performs str.format() style interpolation
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 # In-memory cache: loaded once at registration time
 _TRANSLATIONS: dict[str, str] = {}
-_ACTIVE_LANG: str = "zh"
+_ACTIVE_LANG: str = "en"
 
 
 def _resolve_language(config: dict) -> str:
@@ -22,21 +22,26 @@ def _resolve_language(config: dict) -> str:
 
     Priority:
         1. config["language"] if set to "zh" or "en"
-        2. "auto" → infer from config["time"]["format"]
+        2. config["locales"] if set to "zh" or "en"
+        3. "auto" → infer from config["time"]["format"]
             "cn_full" → "zh", anything else → "en"
-        3. Default → "zh"
+        4. Default → "en"
     """
     lang = config.get("language", "auto")
     if lang in ("zh", "en"):
         return lang
+    # Check config["locales"] as secondary key
+    locales_val = config.get("locales", "auto")
+    if locales_val in ("zh", "en"):
+        return locales_val
     # "auto" or any other value → infer from time.format
     time_cfg = config.get("time", {})
     tf = time_cfg.get("format", "")
     if tf == "cn_full":
         return "zh"
-    # No time config or unknown format → default to zh
+    # No time config or unknown format → default to en
     if not tf:
-        return "zh"
+        return "en"
     return "en"
 
 
@@ -76,11 +81,11 @@ def _init_locales(plugin_dir: str | Path, config: dict) -> None:
     _ACTIVE_LANG = _resolve_language(config)
     _TRANSLATIONS = _load_translations(plugin_dir, _ACTIVE_LANG)
 
-    # If active lang translations are empty, try zh as fallback
-    if not _TRANSLATIONS and _ACTIVE_LANG != "zh":
-        zh_fallback = _load_translations(plugin_dir, "zh")
-        if zh_fallback:
-            _TRANSLATIONS = zh_fallback
+    # If active lang translations are empty, try en as fallback
+    if not _TRANSLATIONS and _ACTIVE_LANG != "en":
+        en_fallback = _load_translations(plugin_dir, "en")
+        if en_fallback:
+            _TRANSLATIONS = en_fallback
 
 
 def _t(key: str, **kwargs) -> str:

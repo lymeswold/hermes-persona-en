@@ -107,10 +107,10 @@ def _in_time_range(now: str, start: str, end: str) -> bool:
 
 
 def _get_time_slot_desc(time_slots: dict) -> str:
-    """提取当前匹配时段的原始规则文本（不含格式化前缀）。
+    """Extract the raw rule text of the currently-matching time slot (without formatting prefix).
 
-    与 _match_time_slot() 使用相同的时间匹配逻辑，但返回第一条匹配规则的
-    原始文本而非格式化字符串。
+    Uses the same time-matching logic as _match_time_slot(), but returns the
+    first matching rule's raw text rather than a formatted string.
     """
     now = datetime.now().strftime("%H:%M")
     for slot_range, rules in time_slots.items():
@@ -171,9 +171,10 @@ def _match_turn_stage(
 def _get_turn_stage_hint(
     turn_stages: dict, is_first_turn: bool, turn_count: int
 ) -> str | None:
-    """提取当前轮数阶段的提示文本（不含格式化前缀）。
+    """Extract the hint text for the current turn stage (without formatting prefix).
 
-    与 _match_turn_stage() 使用相同的匹配逻辑，但返回提示文本本身。
+    Uses the same matching logic as _match_turn_stage(), but returns the hint
+    text itself.
     """
     if is_first_turn and "first_turn" in turn_stages:
         rules = turn_stages["first_turn"]

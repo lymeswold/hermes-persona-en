@@ -24,7 +24,7 @@ class TestMessageLengthHint:
             "好",
             {"message_length": {"enabled": True, "threshold": 50}},
         )
-        assert result == "📏 消息较短"
+        assert result == "📏 Short message"
 
     def test_FS02_message_at_threshold_returns_none(self):
         """FS-02: 消息长度 ≥ threshold → 返回 None。"""
@@ -64,7 +64,7 @@ class TestReplyGapHint:
                 "storage_path": str(storage),
             },
         })
-        assert result == "🎵 欢迎回来"
+        assert result == "🎵 Welcome back"
 
     def test_FS05_gap_below_threshold(self, tmp_path):
         """FS-05: 间隔 ≤ threshold → 返回 None。"""

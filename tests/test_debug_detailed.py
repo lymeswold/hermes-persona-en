@@ -9,7 +9,7 @@ from locales import _init_locales, _t, _resolve_language
 
 
 # Initialize locales once for module-level tests
-_init_locales(".", {"language": "zh"})
+_init_locales(".", {"language": "en"})
 
 
 class TestDebugModeSwitch:
@@ -22,7 +22,7 @@ class TestDebugModeSwitch:
             [],
             var_count=0,
         )
-        assert "🔧 [Debug] 本轮注入:" in result
+        assert "🔧 [Debug] Turn Summary:" in result
 
     def test_detailed_mode_not_crash(self):
         """detailed 模式空 debug_context 不崩溃。"""
@@ -43,7 +43,7 @@ class TestDebugModeSwitch:
             var_count=0,
             config={"debug": {"detail": "invalid_mode"}},
         )
-        assert "🔧 [Debug] 本轮注入:" in result
+        assert "🔧 [Debug] Turn Summary:" in result
 
 
 class TestDebugDetailedFixedSignals:
@@ -178,7 +178,7 @@ class TestDebugDetailedVariance:
             config={"debug": {"detail": "detailed"}},
             debug_context={"variance": {"items": []}},
         )
-        assert "已停用" in result
+        assert "Stopped" in result
 
 
 class TestCompactBackwardCompatibility:
@@ -188,11 +188,11 @@ class TestCompactBackwardCompatibility:
         """compact 模式输出格式与当前一致。"""
         # 模拟典型 debug 场景
         parts = [
-            "🕐 现在是 2026年5月21日 星期四 03:03",
+            "🕐 2026-05-21 Thu 03:03",
             "📝 测试规则1",
             "📝 测试规则2",
-            "📏 消息较短",
-            "📊 [表达向量] care:2 intimacy:0 work:0 | 第 10 轮",
+            "📏 Short message",
+            "📊 [Expression Vector] care:2 intimacy:0 work:0 | Turn 10",
             "🦊 狐尾轻轻摆动",
         ]
         result = injector._debug_summary(
@@ -200,12 +200,12 @@ class TestCompactBackwardCompatibility:
             parts,
             var_count=1,
         )
-        assert "🔧 [Debug] 本轮注入:" in result
-        assert "① 🕐 时间已注入" in result
+        assert "🔧 [Debug] Turn Summary:" in result
+        assert "① 🕐 Time injected" in result
         assert "② 📜" in result
         assert "③ ⚡" in result
         assert "④a" in result
         assert "④b" in result
         assert "④ 🎲" in result
-        assert "⑤ 🧠 已停用" in result
+        assert "⑤ 🧠 Stopped" in result
         assert "⑥ 📋" in result

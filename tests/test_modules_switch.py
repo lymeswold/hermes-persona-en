@@ -171,7 +171,7 @@ class TestModuleSwitchIntegration:
         """modules.time=false → result does not contain time string."""
         with patch("injector._load_config", return_value={
             "modules": {"time": False},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
         }):
             result = injector.inject_context(**inject_context_defaults)
         if result is not None:
@@ -181,7 +181,7 @@ class TestModuleSwitchIntegration:
         """modules.time=true → result contains time string."""
         with patch("injector._load_config", return_value={
             "modules": {"time": True},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
         }):
             result = injector.inject_context(**inject_context_defaults)
         assert result is not None
@@ -331,7 +331,7 @@ class TestModuleSwitchIntegration:
         """is_first_turn=True, modules.kanban=false → no kanban."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         with patch("injector._load_config", return_value={
             "modules": {"time": False, "kanban": False},
@@ -339,13 +339,13 @@ class TestModuleSwitchIntegration:
         }):
             result = injector.inject_context(**inject_context_defaults)
         if result is not None:
-            assert "📋 项目状态:" not in result["context"]
+            assert "📋 Project status:" not in result["context"]
 
     def test_kanban_enabled_normal_injection(self, inject_context_defaults, tmp_path):
         """is_first_turn=True, modules.kanban=true → kanban injected."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         with patch("injector._load_config", return_value={
             "modules": {"time": False, "kanban": True},
@@ -353,13 +353,13 @@ class TestModuleSwitchIntegration:
         }):
             result = injector.inject_context(**inject_context_defaults)
         assert result is not None
-        assert "📋 项目状态:" in result["context"]
+        assert "📋 Project status:" in result["context"]
 
     def test_kanban_not_first_turn(self, inject_context_defaults, tmp_path):
         """is_first_turn=False → kanban not injected even if enabled."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         inject_context_defaults["is_first_turn"] = False
         with patch("injector._load_config", return_value={
@@ -368,7 +368,7 @@ class TestModuleSwitchIntegration:
         }):
             result = injector.inject_context(**inject_context_defaults)
         if result is not None:
-            assert "📋 项目状态:" not in result["context"]
+            assert "📋 Project status:" not in result["context"]
 
     def test_all_modules_disabled_returns_none(self, inject_context_defaults):
         """All modules off → inject_context returns None."""
@@ -382,7 +382,7 @@ class TestModuleSwitchIntegration:
                 "kanban": False,
                 "debug": False,
             },
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
         }):
             result = injector.inject_context(**inject_context_defaults)
         assert result is None
@@ -393,7 +393,7 @@ class TestModuleSwitchIntegration:
         """modules.expression_vector=False → EV not initialized even if ev_cfg.enabled=True."""
         with patch("injector._load_config", return_value={
             "modules": {"time": True, "expression_vector": False},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
             "expression_vector": {
                 "enabled": True,
                 "dimensions": {
@@ -405,13 +405,13 @@ class TestModuleSwitchIntegration:
         }):
             result = injector.inject_context(**inject_context_defaults)
         context = result["context"] if result else ""
-        assert "表达向量" not in context
+        assert "Expression Vector" not in context
 
     def test_expression_vector_func_switch_off(self, inject_context_defaults):
         """modules.expression_vector=True but ev_cfg.enabled=False → EV not initialized."""
         with patch("injector._load_config", return_value={
             "modules": {"time": True, "expression_vector": True},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
             "expression_vector": {
                 "enabled": False,
                 "dimensions": {
@@ -423,13 +423,13 @@ class TestModuleSwitchIntegration:
         }):
             result = injector.inject_context(**inject_context_defaults)
         context = result["context"] if result else ""
-        assert "表达向量" not in context
+        assert "Expression Vector" not in context
 
     def test_fixed_signals_module_switch_off(self, inject_context_defaults):
         """modules.fixed_signals=False → all fixed signal hints skipped."""
         with patch("injector._load_config", return_value={
             "modules": {"time": True, "fixed_signals": False},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
             "fixed_signals": {
                 "message_length": {"enabled": True, "threshold": 50},
                 "reply_gap": {"enabled": True, "threshold_minutes": 30},
@@ -445,9 +445,9 @@ class TestModuleSwitchIntegration:
                 platform="test",
             )
         context = result["context"] if result else ""
-        assert "消息较短" not in context
-        assert "欢迎回来" not in context
-        assert "今日第" not in context
+        assert "Short message" not in context
+        assert "Welcome back" not in context
+        assert "Turn " not in context
 
 
 # ── TestDebugMode ────────────────────────────────────────────────────────
@@ -458,7 +458,7 @@ class TestDebugMode:
         """modules.debug=false (default) → context does not contain debug summary."""
         with patch("injector._load_config", return_value={
             "modules": {"time": True, "debug": False},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
         }):
             result = injector.inject_context(**inject_context_defaults)
         assert result is not None
@@ -468,14 +468,14 @@ class TestDebugMode:
         """modules.debug=true → _PENDING_DEBUG_BLOCK is set with debug summary."""
         with patch("injector._load_config", return_value={
             "modules": {"time": True, "debug": True},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
         }):
             result = injector.inject_context(**inject_context_defaults)
         assert result is not None
         # Debug goes to _PENDING_DEBUG_BLOCK, not context
         assert "🔧 [Debug]" not in result["context"]
         assert injector._PENDING_DEBUG_BLOCK is not None
-        assert "🔧 [Debug] 本轮注入:" in injector._PENDING_DEBUG_BLOCK
+        assert "🔧 [Debug] Turn Summary:" in injector._PENDING_DEBUG_BLOCK
         assert "① 🕐" in injector._PENDING_DEBUG_BLOCK
         assert "② 📜" in injector._PENDING_DEBUG_BLOCK
         assert "③ ⚡" in injector._PENDING_DEBUG_BLOCK
@@ -500,16 +500,16 @@ class TestDebugMode:
         assert result is None
 
     def test_debug_memory_disabled_shows_stopped(self, inject_context_defaults):
-        """debug=true, memory=false → _PENDING_DEBUG_BLOCK shows 🧠 已停用."""
+        """debug=true, memory=false → _PENDING_DEBUG_BLOCK shows 🧠 Stopped."""
         with patch("injector._load_config", return_value={
             "modules": {"time": True, "memory": False, "debug": True},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
         }):
             result = injector.inject_context(**inject_context_defaults)
         assert result is not None
-        assert "🧠 已停用" not in result["context"]
+        assert "🧠 Stopped" not in result["context"]
         assert injector._PENDING_DEBUG_BLOCK is not None
-        assert "🧠 已停用" in injector._PENDING_DEBUG_BLOCK
+        assert "🧠 Stopped" in injector._PENDING_DEBUG_BLOCK
 
 
 # ── TestBackwardCompatibility ────────────────────────────────────────────
@@ -537,14 +537,14 @@ class TestBackwardCompatibility:
         """No modules key, project.enabled=true → kanban injected."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         with patch("injector._load_config", return_value={
             "project": {"enabled": True, "kanban_path": str(kanban_dir)},
         }):
             result = injector.inject_context(**inject_context_defaults)
         assert result is not None
-        assert "📋 项目状态:" in result["context"]
+        assert "📋 Project status:" in result["context"]
 
     def test_modules_wins_over_legacy(self, inject_context_defaults):
         """Both modules.time=true and time.enabled=false → modules wins."""
@@ -582,7 +582,7 @@ class TestEdgeCases:
         """modules.time=1 → truthy, treated as True."""
         with patch("injector._load_config", return_value={
             "modules": {"time": 1},
-            "time": {"format": "cn_full"},
+            "time": {"format": "en_full"},
         }):
             result = injector.inject_context(**inject_context_defaults)
         assert result is not None

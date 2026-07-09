@@ -59,12 +59,12 @@ class TestResolveLanguage:
         assert _resolve_language({"language": "auto", "time": {"format": "iso"}}) == "en"
 
     def test_no_language_config(self):
-        """无 language 键 → 默认 'zh'。"""
-        assert _resolve_language({}) == "zh"
+        """无 language 键 → 默认 'en'。"""
+        assert _resolve_language({}) == "en"
 
     def test_no_time_config(self):
-        """language='auto' 但无 time 配置 → 'zh'（默认）。"""
-        assert _resolve_language({"language": "auto"}) == "zh"
+        """language='auto' 但无 time 配置 → 'en'（默认）。"""
+        assert _resolve_language({"language": "auto"}) == "en"
 
 
 class TestLoadTranslations:
@@ -101,18 +101,18 @@ class TestTranslateFunction:
     """_t() 翻译函数测试。"""
 
     def setup_method(self):
-        _init_locales(".", {"language": "zh"})
+        _init_locales(".", {"language": "en"})
 
     def test_basic_translation(self):
         """基本翻译。"""
         result = _t("debug.header")
-        assert result == "🔧 [Debug] 本轮注入:"
+        assert result == "🔧 [Debug] Turn Summary:"
 
     def test_format_interpolation(self):
         """参数插值。"""
         result = _t("modules.static_rules", count=8)
         assert "8" in result
-        assert "条静态规则" in result
+        assert "static rules" in result
 
     def test_missing_key(self):
         """缺失键 → 返回键名本身。"""
@@ -124,27 +124,27 @@ class TestTranslateFunction:
         set_language("en", ".")
         result = _t("debug.header")
         assert result == "🔧 [Debug] Turn Summary:"
-        # Restore zh for other tests
-        set_language("zh", ".")
+        # Restore en for other tests
+        set_language("en", ".")
 
 
 class TestFallbackBehavior:
     """回退逻辑测试。"""
 
-    def test_active_lang_missing_fallback_to_zh(self):
-        """语言启用了但翻译文件为空 → zh 回退。"""
+    def test_active_lang_missing_fallback_to_en(self):
+        """语言启用了但翻译文件为空 → en 回退。"""
         with tempfile.TemporaryDirectory() as tmpdir:
             tmpdir_path = Path(tmpdir)
             locales_dir = tmpdir_path / "locales"
             locales_dir.mkdir(parents=True)
-            en_file = locales_dir / "en.json"
-            en_file.write_text("{}", encoding="utf-8")
             zh_file = locales_dir / "zh.json"
-            zh_file.write_text(json.dumps({"debug.header": "测试回退"}), encoding="utf-8")
+            zh_file.write_text("{}", encoding="utf-8")
+            en_file = locales_dir / "en.json"
+            en_file.write_text(json.dumps({"debug.header": "fallback test"}), encoding="utf-8")
 
-            _init_locales(str(tmpdir_path), {"language": "en"})
+            _init_locales(str(tmpdir_path), {"language": "zh"})
             from locales import _TRANSLATIONS
-            assert _TRANSLATIONS.get("debug.header") == "测试回退"
+            assert _TRANSLATIONS.get("debug.header") == "fallback test"
 
         # Restore
-        _init_locales(".", {"language": "zh"})
+        _init_locales(".", {"language": "en"})

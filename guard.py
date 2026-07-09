@@ -104,7 +104,7 @@ def check_tool_call(tool_name: str, args: dict, **kwargs) -> dict | None:
         if _check_patterns(rule, tool_name, args):
             return {
                 "blocked": True,
-                "reason": rule.get("reason", "此操作已被安全护栏阻止"),
+                "reason": rule.get("reason", "This operation has been blocked by the safety guard"),
             }
 
     # 2. Require-confirmation rules — warn but don't block
@@ -114,7 +114,7 @@ def check_tool_call(tool_name: str, args: dict, **kwargs) -> dict | None:
         if _check_patterns(rule, tool_name, args):
             return {
                 "require_confirmation": True,
-                "reason": rule.get("reason", "此操作需要确认"),
+                "reason": rule.get("reason", "This operation requires confirmation"),
             }
 
     return None

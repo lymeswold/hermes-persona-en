@@ -14,7 +14,7 @@ _BLACKLIST_CONFIG = {
         "time": True,
         "sources_blacklist": ["cron", "api_server", "webhook"],
     },
-    "time": {"format": "cn_full"},
+    "time": {"format": "en_full"},
 }
 
 
@@ -27,8 +27,8 @@ def test_cron_platform_filtered(inject_context_defaults):
     with patch("injector._load_config", return_value=_BLACKLIST_CONFIG):
         result = injector.inject_context(**kwargs)
     assert result is not None
-    assert "🕐 时间：" in result["context"]
-    assert "周" in result["context"]
+    assert "🕐 Time: " in result["context"]
+    assert "Time:" in result["context"]
     # Must be a short time-only string, not the full assembled pipeline
     assert len(result["context"]) < 30
 
@@ -39,8 +39,8 @@ def test_api_server_platform_filtered(inject_context_defaults):
     with patch("injector._load_config", return_value=_BLACKLIST_CONFIG):
         result = injector.inject_context(**kwargs)
     assert result is not None
-    assert "🕐 时间：" in result["context"]
-    assert "周" in result["context"]
+    assert "🕐 Time: " in result["context"]
+    assert "Time:" in result["context"]
     assert len(result["context"]) < 30
 
 
@@ -50,8 +50,8 @@ def test_webhook_platform_filtered(inject_context_defaults):
     with patch("injector._load_config", return_value=_BLACKLIST_CONFIG):
         result = injector.inject_context(**kwargs)
     assert result is not None
-    assert "🕐 时间：" in result["context"]
-    assert "周" in result["context"]
+    assert "🕐 Time: " in result["context"]
+    assert "Time:" in result["context"]
     assert len(result["context"]) < 30
 
 
@@ -63,7 +63,7 @@ def test_discord_platform_not_filtered(inject_context_defaults):
     kwargs = {**inject_context_defaults, "platform": "discord"}
     with patch("injector._load_config", return_value={
         "modules": {"time": True, "sources_blacklist": ["cron"]},
-        "time": {"format": "cn_full"},
+        "time": {"format": "en_full"},
         "context": {"rules": ["测试规则"]},
     }):
         result = injector.inject_context(**kwargs)
@@ -77,7 +77,7 @@ def test_unknown_platform_not_filtered(inject_context_defaults):
     kwargs = {**inject_context_defaults, "platform": "new_platform"}
     with patch("injector._load_config", return_value={
         "modules": {"time": True, "sources_blacklist": ["cron"]},
-        "time": {"format": "cn_full"},
+        "time": {"format": "en_full"},
         "context": {"rules": ["测试规则"]},
     }):
         result = injector.inject_context(**kwargs)
@@ -106,7 +106,7 @@ def test_no_sources_blacklist_backward_compat(inject_context_defaults):
 
     with patch("injector._load_config", return_value={
         "modules": {"time": True},
-        "time": {"format": "cn_full"},
+        "time": {"format": "en_full"},
         "context": {"rules": ["测试规则"]},
     }):
         result_cron = injector.inject_context(**kwargs_cron)

@@ -53,77 +53,77 @@ def _trace(source: str, msg: str) -> None:
 
 _MODULE_REGISTRY: dict[str, dict] = {
     "time": {
-        "description": "时间上下文注入",
+        "description": "Time context injection",
         "default": True,
         "phase": 1,
         "legacy_key": "time",
         "legacy_path": ("time", "enabled"),
     },
     "weather": {
-        "description": "天气上下文注入",
+        "description": "Weather context injection",
         "default": False,
         "phase": 1,
         "legacy_key": None,
         "legacy_path": None,
     },
     "static_rules": {
-        "description": "静态规则注入（context.rules + rules_first_turn_only）",
+        "description": "Static rule injection (context.rules + rules_first_turn_only)",
         "default": True,
         "phase": 2,
         "legacy_key": None,
         "legacy_path": None,
     },
     "dynamic": {
-        "description": "动态规则总开关（任一子通道开启时才进入）",
+        "description": "Dynamic rules master switch (enters only if any sub-channel is on)",
         "default": True,
         "phase": 3,
         "legacy_key": None,
         "legacy_path": None,
     },
     "fixed_signals": {
-        "description": "固定信号检测（消息长度 / 回复间隔 / 每日轮数）",
+        "description": "Fixed signal detection (message length / reply gap / daily turn count)",
         "default": True,
         "phase": 4,
         "legacy_key": None,
         "legacy_path": None,
     },
     "expression_vector": {
-        "description": "多维度表达向量追踪与注入",
+        "description": "Multi-dimensional expression vector tracking and injection",
         "default": False,
         "phase": 4,
         "legacy_key": "expression_vector",
         "legacy_path": ("expression_vector", "enabled"),
     },
     "variance": {
-        "description": "随机表达变化注入",
+        "description": "Random expression variance injection",
         "default": True,
         "phase": 4,
         "legacy_key": None,
         "legacy_path": None,
     },
     "memory": {
-        "description": "记忆召回注入",
+        "description": "Memory recall injection",
         "default": False,
         "phase": 5,
         "legacy_key": "memory",
         "legacy_path": ("memory", "enabled"),
     },
     "kanban": {
-        "description": "看板状态注入（仅首轮）",
+        "description": "Kanban status injection (first turn only)",
         "default": False,
         "phase": 6,
         "legacy_key": "project",
         "legacy_path": ("project", "enabled"),
     },
     "debug": {
-        "description": "Debug Mode — 在注入上下文末尾追加人类可读的注入摘要",
+        "description": "Debug mode — append human-readable injection summary to context",
         "default": False,
         "phase": 7,
         "legacy_key": None,
         "legacy_path": None,
     },
     "translate": {
-        "description": "注入规则转译 — 自然语言拼装替代逐模块堆叠",
+        "description": "Narrative assembly — natural language instead of stacked directives",
         "default": False,
         "phase": 8,
         "legacy_key": None,
@@ -147,7 +147,7 @@ def _load_config() -> dict:
     """
     config_path = _config._resolve_config_path("persona-config.json")
     if config_path is None:
-        # L3 fallback: repo 根目录（pytest 等场景）
+        # L3 fallback: repo root (pytest etc.)
         config_path = Path(__file__).resolve().parents[2] / "persona-config.json"
 
     try:
@@ -169,16 +169,17 @@ def _load_config() -> dict:
 
 
 def _resolve_modules(config: dict) -> dict:
-    """解析 modules 配置，优先新格式，回退旧格式合成。
+    """Resolve modules config: prefer new format, fall back to synthesising from old format.
 
-    返回值始终为 dict（保证调用方无需判空）。
-    当 modules dict 存在但不包含全部已注册模块时，缺失键从旧格式或
-    registry default 补全，确保新增模块在旧配置中不会静默关闭。
+    Always returns a dict (callers need no null-check).
+    When the modules dict exists but doesn't include all registered modules,
+    missing keys are filled from the old format or registry defaults,
+    ensuring newly-added modules aren't silently disabled in old configs.
     """
     try:
         modules = config.get("modules")
         if isinstance(modules, dict):
-            # 补全 modules dict 中缺失的键（从旧格式或 default）
+            # Fill in missing keys in the modules dict (from old format or defaults)
             result = dict(modules)
             for key, meta in _MODULE_REGISTRY.items():
                 if key not in result:
@@ -210,13 +211,14 @@ def _resolve_modules(config: dict) -> dict:
 
 
 def _is_enabled(modules: dict, key: str) -> bool:
-    """判断指定模块是否启用。
+    """Check whether a given module is enabled.
 
-    key 不在 modules 中时回退注册表 default。
-    key 不在注册表中时返回 True（fail-open）。
+    Falls back to registry default when key is not in modules.
+    Returns True for unknown keys (fail-open).
 
-    当值为 dict 时，检查其中的 ``enabled`` 子键；
-    若无 ``enabled`` 子键则默认启用（向后兼容 dynamic 等纯子通道配置）。
+    When the value is a dict, checks the ``enabled`` sub-key;
+    if no ``enabled`` sub-key, defaults to enabled (backward
+    compatibility for dynamic etc. which are pure sub-channel configs).
     """
     if key in modules:
         val = modules[key]
@@ -227,9 +229,9 @@ def _is_enabled(modules: dict, key: str) -> bool:
 
 
 def _has_any_dynamic(modules: dict) -> bool:
-    """判断 dynamic 模块的子通道中是否至少有一个开启。
+    """Check whether at least one sub-channel of the dynamic module is on.
 
-    仅当父开关和至少一个子通道同时开启时返回 True。
+    Returns True only when both the parent switch and at least one sub-channel are on.
     """
     if not _is_enabled(modules, "dynamic"):
         return False
@@ -248,17 +250,17 @@ def _has_any_dynamic(modules: dict) -> bool:
 # Time context generation
 # ---------------------------------------------------------------------------
 
-_WEEKDAY_CN = ["一", "二", "三", "四", "五", "六", "日"]
+_WEEKDAY_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
-def _time_context(fmt: str = "cn_full") -> str:
+def _time_context(fmt: str = "en_full") -> str:
     """Generate a time-description string for the current moment.
 
     Supported formats:
-        "cn_full"  → "🕐 2026年5月16日 周五 14:30"
+        "en_full"  → "🕐 2026-05-16 Fri 14:30"
         "iso"      → "🕐 2026-05-16T14:30:00"
         "compact"  → "🕐 05/16 14:30"
-    Unknown format falls back to "cn_full".
+    Unknown format falls back to "en_full".
     """
     now = datetime.now()
     if fmt == "iso":
@@ -266,9 +268,9 @@ def _time_context(fmt: str = "cn_full") -> str:
     elif fmt == "compact":
         return f"🕐 {now.strftime('%m/%d %H:%M')}"
     else:
-        # "cn_full" or unknown → Chinese full format
-        weekday = _WEEKDAY_CN[now.weekday()]
-        return f"🕐 {now.year}年{now.month}月{now.day}日 周{weekday} {now.strftime('%H:%M')}"
+        # "en_full" or unknown → English full format
+        weekday = _WEEKDAY_EN[now.weekday()]
+        return f"🕐 {now.strftime('%Y-%m-%d')} {weekday} {now.strftime('%H:%M')}"
 
 
 # ---------------------------------------------------------------------------
@@ -331,30 +333,30 @@ def _debug_summary(
         return _detailed_summary(modules, parts, var_count, debug_context or {})
 
     # === Compact mode (current behavior, unchanged) ===
-    lines = ["🔧 [Debug] 本轮注入:"]
+    lines = ["🔧 [Debug] Turn Summary:"]
 
     # ① Time
     if _is_enabled(modules, "time"):
-        lines.append("  ① 🕐 时间已注入")
+        lines.append("  ① 🕐 Time injected")
     else:
-        lines.append("  ① 🕐 已停用")
+        lines.append("  ① 🕐 Stopped")
 
     # ①b Weather
     if _is_enabled(modules, "weather"):
         weather_info = debug_context.get("weather", {})
         if any(p.startswith("🌤") for p in parts) or weather_info.get("injected") == "true":
-            lines.append("  ① 🌤 天气已注入")
+            lines.append("  ① 🌤 Weather injected")
         else:
-            lines.append("  ① 🌤 未配置/API失败")
+            lines.append("  ① 🌤 Not configured / API failed")
     else:
-        lines.append("  ① 🌤 已停用")
+        lines.append("  ① 🌤 Stopped")
 
     # ② Static rules
     if _is_enabled(modules, "static_rules"):
         rule_count = _count_static_rules_in_parts(parts)
-        lines.append(f"  ② 📜 {rule_count}条静态规则")
+        lines.append(f"  ② 📜 {rule_count} static rules")
     else:
-        lines.append("  ② 📜 已停用")
+        lines.append("  ② 📜 Stopped")
 
     # ③ Dynamic
     if _is_enabled(modules, "dynamic"):
@@ -369,7 +371,7 @@ def _debug_summary(
             sub_status = "on" if dyn else "off"
         lines.append(f"  ③ ⚡ {sub_status}")
     else:
-        lines.append("  ③ ⚡ 已停用")
+        lines.append("  ③ ⚡ Stopped")
 
     # ④a Fixed signals
     fixed_hit = any(
@@ -378,42 +380,42 @@ def _debug_summary(
         for p in parts
     )
     lines.append(
-        f"  ④a 📏⏱️ 固定信号{'已注入' if fixed_hit else '无触发'}"
+        f"  ④a 📏⏱️ Fixed signals {'injected' if fixed_hit else 'not triggered'}"
     )
 
     # ④b Expression vector
-    ev_hit = any("📊 [表达向量]" in p for p in parts)
+    ev_hit = any("[Expression Vector]" in p for p in parts)
     if ev_hit:
-        ev_part = next(p for p in parts if "📊 [表达向量]" in p)
-        match = re.search(r"\[表达向量\] (.+?) \|", ev_part)
+        ev_part = next(p for p in parts if "[Expression Vector]" in p)
+        match = re.search(r"\[Expression Vector\] (.+?) \|", ev_part)
         if match:
             lines.append(f"  ④b 📊 {match.group(1)}")
         else:
-            lines.append("  ④b 📊 已注入")
+            lines.append("  ④b 📊 Injected")
     else:
-        lines.append("  ④b 📊 未启用")
+        lines.append("  ④b 📊 Not enabled")
 
     # ④ Variance
     if _is_enabled(modules, "variance"):
         if var_count > 0:
-            lines.append(f"  ④ 🎲 {var_count}条变化")
+            lines.append(f"  ④ 🎲 {var_count} items")
         else:
-            lines.append("  ④ 🎲 0条变化")
+            lines.append("  ④ 🎲 0 items")
     else:
-        lines.append("  ④ 🎲 已停用")
+        lines.append("  ④ 🎲 Stopped")
 
     # ⑤ Memory
     if _is_enabled(modules, "memory"):
-        lines.append("  ⑤ 🧠 已注入")
+        lines.append("  ⑤ 🧠 Injected")
     else:
-        lines.append("  ⑤ 🧠 已停用")
+        lines.append("  ⑤ 🧠 Stopped")
 
     # ⑥ Kanban
     if _is_enabled(modules, "kanban"):
         kanban_status = _fmt_kanban_debug(parts)
         lines.append(f"  ⑥ 📋 {kanban_status}")
     else:
-        lines.append("  ⑥ 📋 已停用")
+        lines.append("  ⑥ 📋 Stopped")
 
     return "\n".join(lines)
 
@@ -476,21 +478,21 @@ def _detailed_summary(
             if weather_parts:
                 lines.append(f"  ① 🌤 {weather_parts[0]}")
             else:
-                lines.append("  ① 🌤 已注入（translate模式）")
-            cache_state = weather_info.get("cache_state", "未知")
-            api_state = weather_info.get("api_state", "未知")
-            lines.append(f"      缓存: {cache_state}")
+                lines.append("  ① 🌤 Injected (translate mode)")
+            cache_state = weather_info.get("cache_state", "unknown")
+            api_state = weather_info.get("api_state", "unknown")
+            lines.append(f"      cache: {cache_state}")
             lines.append(f"      API: {api_state}")
         else:
-            lines.append("  ① 🌤 未配置/API失败")
+            lines.append("  ① 🌤 Not configured / API failed")
     else:
-        lines.append("  ① 🌤 已停用")
+        lines.append("  ① 🌤 Stopped")
 
     # ② Static rules
     if _is_enabled(modules, "static_rules"):
         static_rules = debug_context.get("static_rules", [])
         if static_rules:
-            lines.append(f"  ② 📜 {len(static_rules)}条静态规则:")
+            lines.append(f"  ② 📜 {len(static_rules)} static rules:")
             for r in static_rules:
                 lines.append(f"     {r}")
         else:
@@ -502,11 +504,11 @@ def _detailed_summary(
     if _is_enabled(modules, "dynamic"):
         dynamic_rules = debug_context.get("dynamic_rules", [])
         if dynamic_rules:
-            lines.append(f"  ③ ⚡ {len(dynamic_rules)}条动态规则触发:")
+            lines.append(f"  ③ ⚡ {len(dynamic_rules)} dynamic rules triggered:")
             for r in dynamic_rules:
                 lines.append(f"     {r}")
         else:
-            lines.append("  ③ ⚡ 无规则触发")
+            lines.append("  ③ ⚡ No rules triggered")
     else:
         lines.append(f"  ③ ⚡ {_t('modules.dynamic.stopped')}")
 
@@ -734,10 +736,10 @@ def _fmt_kanban_debug(parts: list[str]) -> str:
                 items = [l.lstrip("- ").strip() for l in lines[1:] if l.startswith("- ")]
                 if items:
                     return " / ".join(items[:2])
-                return "无条目"
-        return "无数据"
+                return "No items"
+        return "No data"
     except Exception:
-        return "无数据"
+        return "No data"
 
 
 # ---------------------------------------------------------------------------
@@ -746,14 +748,14 @@ def _fmt_kanban_debug(parts: list[str]) -> str:
 
 
 def _message_length_hint(user_message: str, fixed_cfg: dict) -> str | None:
-    """检查消息长度，短消息注入提示。
+    """Check message length; inject a hint for short messages.
 
     Args:
-        user_message: 用户当前消息文本。
-        fixed_cfg: fixed_signals 配置节。
+        user_message: The user's current message text.
+        fixed_cfg: fixed_signals config section.
 
     Returns:
-        "📏 消息较短" 或 None。
+        \"📏 Short message\" or None.
     """
     ml_cfg = fixed_cfg.get("message_length", {})
     if not ml_cfg.get("enabled", False):
@@ -764,15 +766,15 @@ def _message_length_hint(user_message: str, fixed_cfg: dict) -> str | None:
         threshold = 50
 
     if len(user_message) < threshold:
-        return "📏 消息较短"
+        return "📏 Short message"
     return None
 
 
 def _reply_gap_hint(fixed_cfg: dict) -> tuple[str | None, float]:
-    """检查回复间隔，长时间未回复注入欢迎回来提示。
+    """Check reply gap; inject a welcome-back hint for long absences.
 
     Args:
-        fixed_cfg: fixed_signals 配置节。
+        fixed_cfg: fixed_signals config section.
 
     Returns:
         (hint_text_or_None, now_timestamp)
@@ -798,7 +800,7 @@ def _reply_gap_hint(fixed_cfg: dict) -> tuple[str | None, float]:
             if last_reply_at:
                 gap_minutes = (now - float(last_reply_at)) / 60.0
                 if gap_minutes > threshold_minutes:
-                    hint = "🎵 欢迎回来"
+                    hint = "🎵 Welcome back"
     except (json.JSONDecodeError, OSError, ValueError, TypeError):
         pass
 
@@ -806,11 +808,11 @@ def _reply_gap_hint(fixed_cfg: dict) -> tuple[str | None, float]:
 
 
 def _save_reply_timing(fixed_cfg: dict, now_ts: float) -> None:
-    """将 last_reply_at 写回磁盘。
+    """Write last_reply_at back to disk.
 
     Args:
-        fixed_cfg: fixed_signals 配置节。
-        now_ts: 当前时间戳（由 _reply_gap_hint 返回）。
+        fixed_cfg: fixed_signals config section.
+        now_ts: Current timestamp (returned by _reply_gap_hint).
     """
     rg_cfg = fixed_cfg.get("reply_gap", {})
     if not rg_cfg.get("enabled", False):
@@ -829,17 +831,18 @@ def _save_reply_timing(fixed_cfg: dict, now_ts: float) -> None:
 
 
 def _daily_turn_count_hint(fixed_cfg: dict, profile_path: str = "") -> str | None:
-    """检查当日累计轮数，注入轮数感知信号。
+    """Check daily accumulated turn count; inject turn-count awareness signal.
 
-    每日轮数在跨会话间累积（同一自然日内的所有消息）。
-    日期跨越时自动归零。信号用于告知角色当日互动深度。
+    Daily turns accumulate across sessions (all messages within the same
+    calendar day). Resets to zero on date change. The signal informs the
+    persona of the day's interaction depth.
 
     Args:
-        fixed_cfg: fixed_signals 配置节。
+        fixed_cfg: fixed_signals config section.
         profile_path: profile path for {profile} placeholder substitution.
 
     Returns:
-        \"📊 今日第N轮 — …\" 或 None。
+        \"📊 Turn N today — …\" or None.
     """
     dc_cfg = fixed_cfg.get("daily_turn_count", {})
     if not dc_cfg.get("enabled", False):
@@ -852,10 +855,10 @@ def _daily_turn_count_hint(fixed_cfg: dict, profile_path: str = "") -> str | Non
         raw_path = raw_path.replace("{profile}", str(profile_path))
     storage_path = Path(raw_path).expanduser()
 
-    # 读取或初始化
+    # Read or initialise
     data: dict = {"date": today_key, "count": 0}
 
-    # 旧默认路径 fallback（SPEC 4.3）：新路径不存在时尝试从旧默认路径读取
+    # Old default path fallback (SPEC 4.3): try reading from old default path
     load_path = storage_path
     if not load_path.is_file():
         _OLD_DEFAULT_TEMPLATE = "~/.hermes/profiles/{profile}/state/daily_turn_count.json"
@@ -868,14 +871,14 @@ def _daily_turn_count_hint(fixed_cfg: dict, profile_path: str = "") -> str | Non
             saved = json.loads(load_path.read_text(encoding="utf-8"))
             if isinstance(saved, dict) and saved.get("date") == today_key:
                 data = saved
-            # 日期变化 → 自动归零
+            # Date changed → auto reset
     except (json.JSONDecodeError, OSError):
         pass
 
-    # 递增
+    # Increment
     data["count"] = data.get("count", 0) + 1
 
-    # 持久化
+    # Persist
     try:
         storage_path.parent.mkdir(parents=True, exist_ok=True)
         storage_path.write_text(json.dumps(data), encoding="utf-8")
@@ -886,11 +889,11 @@ def _daily_turn_count_hint(fixed_cfg: dict, profile_path: str = "") -> str | Non
     thresholds = dc_cfg.get("thresholds", {"morning": 10, "familiar": 50})
 
     if count <= thresholds.get("morning", 10):
-        return f"📊 今日第{count}轮"
+        return f"📊 Turn {count} today"
     elif count <= thresholds.get("familiar", 50):
-        return f"📊 今日第{count}轮"
+        return f"📊 Turn {count} today"
     else:
-        return f"📊 今日第{count}轮 — 深度陪伴日"
+        return f"📊 Turn {count} today — deep companionship day"
 
 
 # ---------------------------------------------------------------------------
@@ -936,7 +939,7 @@ def _recall_memories(user_message: str, mem_cfg: dict) -> str | None:
 
         # Truncate each result to 120 chars and add bullet prefix
         items = [f"- {str(r)[:120]}" for r in results]
-        return "📝 相关记忆:\n" + "\n".join(items)
+        return "📝 Relevant memories:\n" + "\n".join(items)
     except Exception:
         return None
 
@@ -945,16 +948,16 @@ def _read_kanban(kanban_path: str, label: str) -> str | None:
     """Read project kanban status from the filesystem.
 
     Scans *kanban_path* for ``*.md`` files, reads each file and extracts the
-    first line containing ``"优先级:"``. Results are formatted as:
+    first line containing ``"priority:"``. Results are formatted as:
 
-        "- {filename}: {priority_line}"
+        \"- {filename}: {priority_line}\"
 
     At most 5 items are returned.  Every I/O or parsing error is caught and
     results in graceful degradation (returns ``None``).
 
     Args:
         kanban_path: Filesystem path to the kanban directory.
-        label: Section header text.  When empty, defaults to ``"📋 项目状态:"``.
+        label: Section header text.  When empty, defaults to ``\"📋 Project status:\"``.
 
     Returns:
         Formatted kanban section string or ``None`` when there is nothing to
@@ -979,7 +982,7 @@ def _read_kanban(kanban_path: str, label: str) -> str | None:
             try:
                 # Empty file → split yields [""] → "" → skip
                 first_line = md_file.read_text(encoding="utf-8").split("\n")[0].strip()
-                if "优先级:" in first_line:
+                if "priority:" in first_line.lower():
                     items.append(f"- {md_file.stem}: {first_line}")
             except OSError:
                 continue
@@ -987,7 +990,7 @@ def _read_kanban(kanban_path: str, label: str) -> str | None:
         if not items:
             return None
 
-        header = label or "📋 项目状态:"
+        header = label or "📋 Project status:"
         return header + "\n" + "\n".join(items)
     except Exception:
         return None
@@ -1009,49 +1012,49 @@ def _assemble_narrative(
     variance_items: list[str],
     fixed_rules: list[str],
 ) -> str:
-    """将分散的模块注入数据拼装为一段流畅的自然语言指令。
+    """Assemble scattered module injection data into a fluent natural-language directive.
 
-    各数据源独立，缺失项优雅跳过。
-    weather_desc 为 None 时不输出天气段落。
+    Each data source is independent; missing items are gracefully skipped.
+    When weather_desc is None, no weather paragraph is output.
     """
     lines: list[str] = []
 
-    # ── ① 时间感知 + 时段规则 + 天气 ──
-    time_line = f"现在时间是：{weekday}，{current_time}。"
+    # ── ① Time awareness + time-slot rules + weather ──
+    time_line = f"Current time: {weekday}, {current_time}."
     if weather_desc:
-        time_line += f" 当地天气：{weather_desc}。"
+        time_line += f" Local weather: {weather_desc}."
     if time_slot_desc:
         time_line += f" {time_slot_desc}"
     lines.append(time_line)
 
-    # ── ② 轮数追踪 + 轮数阶段 ──
+    # ── ② Turn tracking + turn stage ──
     if today_turn > 0:
-        turn_line = f"这是今天的第{today_turn}轮对话。"
+        turn_line = f"This is turn {today_turn} of today's conversation."
         if turn_stage_hint:
-            turn_line += f" {turn_stage_hint}。"
+            turn_line += f" {turn_stage_hint}."
         lines.append(turn_line)
 
-    # ── ③ 表达向量 top 3 转译 ──
+    # ── ③ Expression vector top 3 narrative ──
     if top3:
-        top_labels = [f"{label}（{trend}）" for label, _, trend in top3]
-        lines.append(f"当前用户状态是{'，'.join(top_labels)}。")
+        top_labels = [f"{label} ({trend})" for label, _, trend in top3]
+        lines.append(f"The user's current state is {', '.join(top_labels)}.")
 
-    # ── ④ 随机变化（抽中的）─ 直接放行，条目本身即为完整句 ──
+    # ── ④ Random variance (rolled items) — pass through; items are already complete sentences ──
     if variance_items:
         for item in variance_items:
             clean = _clean_variance_item(item)
             lines.append(clean)
 
-    # ── ⑤ 固定规则（自然收尾） ──
+    # ── ⑤ Fixed rules (natural closing) ──
     if fixed_rules:
-        rules_text = "；".join(fixed_rules)
-        lines.append(rules_text + "。")
+        rules_text = "; ".join(fixed_rules)
+        lines.append(rules_text + ".")
 
     return "\n\n".join(lines)
 
 
 def _clean_variance_item(item: str) -> str:
-    """去除 emoji 前缀，保留其余内容原样输出。"""
+    """Strip emoji prefix; keep the rest as-is."""
     cleaned = item
     for prefix in ("🦊 ", "💬 ", "📊 ", "🌿 ", "💎 ", "🌙 "):
         if cleaned.startswith(prefix):
@@ -1101,22 +1104,22 @@ def inject_context(
         modules = _resolve_modules(config)
         parts: list[str] = []
 
-        # ── translate 模式：提前提取时间变量 ──
+        # ── translate mode: extract time variables early ──
         _now = datetime.now()
-        _weekday_cn = f"周{_WEEKDAY_CN[_now.weekday()]}"
+        _weekday_en = _WEEKDAY_EN[_now.weekday()]
         _current_time = _now.strftime("%H:%M")
 
-        # ── 判断 translate 模式 ──
+        # ── Determine translate mode ──
         _translate_mode = _is_enabled(modules, "translate")
 
-        # ── 黑名单过滤：非对话来源只注入时间，跳过后续所有模块 ──
+        # ── Blacklist filter: non-conversation sources get time only ──
         _sources_blacklist = modules.get("sources_blacklist", [])
         if platform in _sources_blacklist:
             if _is_enabled(modules, "time"):
-                return {"context": f"🕐 时间：{_weekday_cn}，{_current_time}"}
+                return {"context": f"🕐 Time: {_weekday_en}, {_current_time}"}
             return None
 
-        # translate 模式下的数据容器
+        # translate mode data containers
         _time_slot_desc = ""
         _turn_stage_hint = None
         _today_turn = 0
@@ -1129,10 +1132,10 @@ def inject_context(
         if _is_enabled(modules, "time"):
             time_cfg = config.get("time", {})
             if _translate_mode:
-                # translate 模式：时间已在前面从 _now 提取，跳过格式化注入
+                # translate mode: time already extracted from _now above; skip formatted injection
                 pass
             else:
-                fmt = time_cfg.get("format", "cn_full")
+                fmt = time_cfg.get("format", "en_full")
                 parts.append(_time_context(fmt))
 
         # 1b. Weather context
@@ -1156,7 +1159,7 @@ def inject_context(
                 parts.extend(static_rules)
 
         # 3. Dynamic rules (subchannel-controllable)
-        turn_count = len(conversation_history or []) // 2  # ← 提前，④b 复用
+        turn_count = len(conversation_history or []) // 2  # ← early, reused by ④b
         dynamic_rules: list[str] = []
         if _has_any_dynamic(modules):
             dynamic_cfg = config.get("dynamic", {})
@@ -1168,7 +1171,7 @@ def inject_context(
                     _time_slot_desc = _get_time_slot_desc(
                         dynamic_cfg.get("time_slots", {})
                     )
-                # turn_stage 改用每日累积轮数，在 _today_turn 提取后计算
+                # turn_stage uses daily accumulated turn count, calculated after _today_turn
             else:
                 dynamic_rules = _select_dynamic_rules(
                     dynamic_cfg,
@@ -1185,15 +1188,15 @@ def inject_context(
             fixed_cfg = config.get("fixed_signals", {})
 
             if _translate_mode:
-                # translate 模式：提取 today_turn 原始值，保持副作用
+                # translate mode: extract today_turn raw value, maintain side effects
                 turn_hint = _daily_turn_count_hint(
                     fixed_cfg, profile_path=kwargs.get("profile_path", "")
                 )
                 if turn_hint:
-                    _m = re.search(r"今日第(\d+)轮", turn_hint)
+                    _m = re.search(r"Turn (\d+) today", turn_hint)
                     if _m:
                         _today_turn = int(_m.group(1))
-                # 用每日累积轮数计算轮数阶段（不是会话内轮数）
+                # Use daily accumulated turn count to calculate turn stage (not session turn count)
                 dyn_mod = modules.get("dynamic", {})
                 turn_stage_on = dyn_mod.get("turn_stage", True) if isinstance(dyn_mod, dict) else bool(dyn_mod)
                 if turn_stage_on:
@@ -1202,7 +1205,7 @@ def inject_context(
                         is_first_turn,
                         _today_turn,
                     )
-                # translate 模式下也需要保存 reply_timing
+                # translate mode also needs to save reply_timing
                 gap_hint, now_ts = _reply_gap_hint(fixed_cfg)
                 _save_reply_timing(fixed_cfg, now_ts)
             else:
@@ -1326,7 +1329,7 @@ def inject_context(
                 else:
                     parts.append(ev.format_inject(turn_count))
             except Exception:
-                pass  # fail-open：表达向量失败不阻断后续注入
+                pass  # fail-open: expression vector failure does not block subsequent injection
         # ──────────────────────────────────────────────────
 
         # 4. Random variance
@@ -1388,10 +1391,10 @@ def inject_context(
             if kanban is not None:
                 parts.append(kanban)
 
-        # ── translate 拼装 ──
+        # ── translate assembly ──
         if _translate_mode:
             narrative = _assemble_narrative(
-                weekday=_weekday_cn,
+                weekday=_weekday_en,
                 current_time=_current_time,
                 time_slot_desc=_time_slot_desc,
                 weather_desc=_weather_desc,
@@ -1406,15 +1409,15 @@ def inject_context(
         # Record non-debug content count before debug injection
         non_debug_count = len(parts)
 
-        # 收集 weather debug 状态（用于 debug 摘要）
+        # Collect weather debug state (for debug summary)
         weather_debug: dict[str, str] = {}
         if _is_enabled(modules, "weather"):
             weather_cfg = config.get("weather", {})
             location = weather_cfg.get("location", "").strip()
             if not location:
-                weather_debug = {"cache_state": "未配置", "api_state": "-", "injected": "false"}
+                weather_debug = {"cache_state": "not configured", "api_state": "-", "injected": "false"}
             else:
-                # translate 模式下天气在 _weather_desc 中，非 translate 在 parts 中
+                # translate mode weather is in _weather_desc, non-translate in parts
                 weather_injected = any(p.startswith("🌤") for p in parts) or (
                     _translate_mode and _weather_desc is not None
                 )
@@ -1423,20 +1426,20 @@ def inject_context(
                     cache = _read_cache()
                     if _should_refresh(cache, weather_cfg, location):
                         weather_debug = {
-                            "cache_state": "已过期-刷新" if cache else "无缓存-新建",
-                            "api_state": "已调用",
+                            "cache_state": "expired - refreshing" if cache else "no cache - creating",
+                            "api_state": "called",
                             "injected": "true",
                         }
                     else:
                         weather_debug = {
-                            "cache_state": "有效-跳过",
-                            "api_state": "未调用",
+                            "cache_state": "valid - skipped",
+                            "api_state": "not called",
                             "injected": "true",
                         }
                 else:
                     weather_debug = {
-                        "cache_state": "API失败",
-                        "api_state": "失败",
+                        "cache_state": "API failed",
+                        "api_state": "failed",
                         "injected": "false",
                     }
 
@@ -1453,14 +1456,14 @@ def inject_context(
                 "static_rules": static_rules,
                 "dynamic_rules": dynamic_rules,
             }
-            _PENDING_DEBUG_BLOCK = f"\n\n---\n{_debug_summary(
+            _PENDING_DEBUG_BLOCK = f"""\n\n---\n{_debug_summary(
                 modules, parts,
                 var_count=var_count,
                 config=config,
                 debug_context=debug_context,
-            )}"
+            )}"""
             if _translate_mode:
-                _PENDING_DEBUG_BLOCK += f"\n\n🔮 [转译结果]:\n{narrative}"
+                _PENDING_DEBUG_BLOCK += f"\n\n🔮 [Narrative result]:\n{narrative}"
             _trace("inject_context", f"SET debug={debug_val!r} pending={len(_PENDING_DEBUG_BLOCK)} chars")
         else:
             _trace("inject_context", f"SKIP debug={debug_val!r} enabled={_is_enabled(modules, 'debug')} config_root={'set' if _config._CONFIG_ROOT else 'None'}")
@@ -1481,13 +1484,13 @@ def transform_llm_output(
     platform: str = "",
     **kwargs,
 ) -> str | None:
-    """transform_llm_output hook：将 debug 块拼接到 LLM 回复末尾。
+    """transform_llm_output hook: append the debug block to the LLM response.
 
-    当 pre_llm_call 阶段 debug 启用时，_PENDING_DEBUG_BLOCK 被设置，
-    此 hook 将其追加到 LLM 回复末尾后清空。
+    When debug is enabled during the pre_llm_call phase, _PENDING_DEBUG_BLOCK
+    is set; this hook appends it to the end of the LLM response and clears it.
 
     Returns:
-        追加后的完整文本，或 None（无 debug 块时不修改）。
+        The complete text with debug block appended, or None (no debug block → no modification).
     """
     global _PENDING_DEBUG_BLOCK
     try:

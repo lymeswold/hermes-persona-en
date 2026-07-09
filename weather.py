@@ -14,29 +14,29 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# WMO Weather Code → (中文描述, 图标)
+# WMO Weather Code → (English description, icon)
 # ---------------------------------------------------------------------------
 
 _WMO_CODE_MAP: dict[tuple[int, ...], tuple[str, str]] = {
-    (0,): ("晴", "☀️"),
-    (1, 2, 3): ("多云", "⛅"),
-    (45, 48): ("雾", "🌫"),
-    (51, 53, 55): ("毛毛雨", "🌧"),
-    (56, 57): ("冻毛毛雨", "🌧"),
-    (61, 63, 65): ("雨", "🌧"),
-    (66, 67): ("冻雨", "🌧"),
-    (71, 73, 75): ("雪", "🌨"),
-    (77,): ("雪粒", "🌨"),
-    (80, 81, 82): ("阵雨", "🌦"),
-    (85, 86): ("阵雪", "🌨"),
-    (95, 96, 99): ("雷暴", "⛈"),
+    (0,): ("Clear sky", "☀️"),
+    (1, 2, 3): ("Partly cloudy", "⛅"),
+    (45, 48): ("Fog", "🌫"),
+    (51, 53, 55): ("Drizzle", "🌧"),
+    (56, 57): ("Freezing drizzle", "🌧"),
+    (61, 63, 65): ("Rain", "🌧"),
+    (66, 67): ("Freezing rain", "🌧"),
+    (71, 73, 75): ("Snow", "🌨"),
+    (77,): ("Snow grains", "🌨"),
+    (80, 81, 82): ("Rain showers", "🌦"),
+    (85, 86): ("Snow showers", "🌨"),
+    (95, 96, 99): ("Thunderstorm", "⛈"),
 }
 
-_WMO_FALLBACK: tuple[str, str] = ("未知", "🌡")
+_WMO_FALLBACK: tuple[str, str] = ("Unknown", "🌡")
 
 
-def _weather_code_to_cn(code: int) -> tuple[str, str]:
-    """WMO 天气码 → (中文描述, 图标)。未知码回退 ("未知", "🌡")。"""
+def _weather_code_to_desc(code: int) -> tuple[str, str]:
+    """WMO weather code → (English description, icon). Falls back to ('Unknown', '🌡')."""
     for codes, result in _WMO_CODE_MAP.items():
         if code in codes:
             return result
@@ -56,7 +56,7 @@ _BEAUFORT_THRESHOLDS: list[tuple[float, int]] = [
 
 
 def _wind_speed_to_beaufort(kmh: float) -> int:
-    """风速 km/h → Beaufort 等级（0-12）。"""
+    """Wind speed km/h → Beaufort scale (0-12)."""
     level = 0
     for threshold, beaufort in _BEAUFORT_THRESHOLDS:
         if kmh >= threshold:
@@ -70,42 +70,42 @@ def _wind_speed_to_beaufort(kmh: float) -> int:
 
 
 def _format_weather(data: dict, detail: str, label: str) -> str:
-    """原始天气数据 → 直接注入格式字符串。
+    """Format raw weather data into a direct injection string.
 
-    brief: "🌤 北京 晴 26°C"
-    full:  "🌤 北京 晴 26°C 湿度45% 风力3级"
+    brief: \"🌤 London Clear sky 26°C\"
+    full:  \"🌤 London Clear sky 26°C Humidity 45% Wind force 3\"
     """
-    cn_desc, _ = _weather_code_to_cn(data["weather_code"])
+    desc, _ = _weather_code_to_desc(data["weather_code"])
     temp = round(data["temperature"])
     loc = data.get("location", "")
 
-    base = f"{label} {loc} {cn_desc} {temp}°C"
+    base = f"{label} {loc} {desc} {temp}°C"
 
     if detail == "full":
         humidity = data.get("humidity", 0)
         wind_kmh = data.get("wind_speed", 0)
         beaufort = _wind_speed_to_beaufort(wind_kmh)
-        return f"{base} 湿度{humidity}% 风力{beaufort}级"
+        return f"{base} Humidity {humidity}% Wind force {beaufort}"
 
     return base
 
 
 def _format_weather_narrative(data: dict, detail: str) -> str:
-    """原始天气数据 → 转译格式字符串（不含 emoji label，不含城市名）。
+    """Format raw weather data into a narrative string (no emoji label, no city name).
 
-    brief: "晴，26°C"
-    full:  "晴，26°C，湿度45%，风力3级"
+    brief: \"Clear sky, 26°C\"
+    full:  \"Clear sky, 26°C, humidity 45%, wind force 3\"
     """
-    cn_desc, _ = _weather_code_to_cn(data["weather_code"])
+    desc, _ = _weather_code_to_desc(data["weather_code"])
     temp = round(data["temperature"])
 
-    base = f"{cn_desc}，{temp}°C"
+    base = f"{desc}, {temp}°C"
 
     if detail == "full":
         humidity = data.get("humidity", 0)
         wind_kmh = data.get("wind_speed", 0)
         beaufort = _wind_speed_to_beaufort(wind_kmh)
-        return f"{base}，湿度{humidity}%，风力{beaufort}级"
+        return f"{base}, humidity {humidity}%, wind force {beaufort}"
 
     return base
 
@@ -119,7 +119,7 @@ _CACHE_FILE = _CACHE_DIR / "weather_cache.json"
 
 
 def _read_cache(cache_path: Path | None = None) -> dict | None:
-    """读缓存文件，解析失败或不存在返回 None。"""
+    """Read cache file; returns None if missing or unparseable."""
     path = cache_path or _CACHE_FILE
     try:
         if not path.is_file():
@@ -133,7 +133,7 @@ def _read_cache(cache_path: Path | None = None) -> dict | None:
 
 
 def _write_cache(cache_path: Path | None, data: dict) -> None:
-    """写缓存文件，IO 失败静默忽略。"""
+    """Write cache file; silently ignores IO errors."""
     path = cache_path or _CACHE_FILE
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -143,29 +143,29 @@ def _write_cache(cache_path: Path | None, data: dict) -> None:
 
 
 def _should_refresh(cache: dict | None, config: dict, location: str) -> bool:
-    """统一决策点：是否需要调用 API 刷新天气数据。
+    """Unified decision point: whether to call the API to refresh weather data.
 
-    返回 True 的条件（任一满足）：
-    - 缓存不存在（cache 为 None 或空 dict 或无 fetched_at）
-    - TTL 过期（fetched_at 距今超过 cache_ttl_minutes）
-    - location 变更（缓存中的 location 与当前配置不一致）
-    - fetched_at 损坏（解析失败）→ fail-open 触发刷新
+    Returns True if any of:
+    - Cache missing (cache is None, empty, or has no fetched_at)
+    - TTL expired (fetched_at older than cache_ttl_minutes)
+    - Location changed (cached location differs from current config)
+    - fetched_at corrupt (parse failed) → fail-open, trigger refresh
     """
     if not cache or not cache.get("fetched_at"):
         return True
 
-    # location 变更（含运行时热更新场景）
+    # Location changed (including runtime hot-update)
     if cache.get("location") != location:
         return True
 
-    # TTL 过期
+    # TTL expired
     ttl_minutes = config.get("cache_ttl_minutes", 30)
     try:
         fetched = datetime.fromisoformat(cache["fetched_at"])
         elapsed = (datetime.now(timezone.utc) - fetched).total_seconds() / 60.0
         return elapsed >= ttl_minutes
     except (ValueError, TypeError):
-        return True  # 损坏的 fetched_at → fail-open 刷新
+        return True  # Corrupt fetched_at → fail-open refresh
 
 
 # ---------------------------------------------------------------------------
@@ -177,12 +177,12 @@ _WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 
 
 def _geocode(location: str) -> tuple[float, float] | None:
-    """城市名 → (lat, lon)，失败返回 None。"""
+    """City name → (lat, lon); returns None on failure."""
     try:
         params = urllib.parse.urlencode({
             "name": location,
             "count": "1",
-            "language": "zh",
+            "language": "en",
         })
         url = f"{_GEOCODING_URL}?{params}"
         req = urllib.request.Request(url, headers={"User-Agent": "hermes-persona/1.0"})
@@ -198,7 +198,7 @@ def _geocode(location: str) -> tuple[float, float] | None:
 
 
 def _fetch_weather(lat: float, lon: float) -> dict | None:
-    """Open-Meteo 天气 API → dict，失败返回 None。"""
+    """Open-Meteo weather API → dict; returns None on failure."""
     try:
         params = urllib.parse.urlencode({
             "latitude": str(lat),
@@ -226,9 +226,9 @@ def _fetch_weather(lat: float, lon: float) -> dict | None:
 
 
 def _get_weather_data(config: dict) -> dict | None:
-    """获取天气原始数据（共享缓存+API逻辑）。
+    """Fetch raw weather data (shared cache + API logic).
 
-    _weather_context 和 _weather_context_for_narrative 均调用此函数。
+    Both _weather_context and _weather_context_for_narrative call this function.
 
     Returns:
         dict with temperature/humidity/weather_code/wind_speed/location or None
@@ -242,7 +242,7 @@ def _get_weather_data(config: dict) -> dict | None:
     if not _should_refresh(cache, config, location):
         return cache
 
-    # 需要刷新 → 调 API
+    # Refresh needed → call API
     full_data = None
     try:
         lat = cache.get("latitude") if cache and cache.get("location") == location else None
@@ -251,7 +251,7 @@ def _get_weather_data(config: dict) -> dict | None:
         if lat is None or lon is None:
             coords = _geocode(location)
             if coords is None:
-                # 回退旧缓存仅当 location 一致（避免返回错误城市数据）
+                # Fall back to old cache only if location matches (avoid wrong city data)
                 if cache and cache.get("location") == location:
                     return cache
                 return None
@@ -275,7 +275,7 @@ def _get_weather_data(config: dict) -> dict | None:
     except Exception:
         return cache if cache else None
 
-    # 缓存写入失败不影响数据返回（fail-open）
+    # Cache write failure does not affect data return (fail-open)
     try:
         _write_cache(None, full_data)
     except Exception:
@@ -289,10 +289,10 @@ def _get_weather_data(config: dict) -> dict | None:
 
 
 def _weather_context(config: dict) -> str | None:
-    """获取天气上下文字符串（直接注入格式）。
+    """Get weather context string (direct injection format).
 
     Returns:
-        "🌤 北京 晴 26°C" or None（API失败且无缓存/未配置location）
+        \"🌤 London Clear sky 26°C\" or None (API failed and no cache / no location configured)
     """
     data = _get_weather_data(config)
     if data is None:
@@ -303,10 +303,10 @@ def _weather_context(config: dict) -> str | None:
 
 
 def _weather_context_for_narrative(config: dict) -> str | None:
-    """获取天气上下文字符串（转译格式）。
+    """Get weather context string (narrative format).
 
     Returns:
-        "晴，26°C，湿度45%" or None
+        \"Clear sky, 26°C, humidity 45%\" or None
     """
     data = _get_weather_data(config)
     if data is None:

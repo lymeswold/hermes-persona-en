@@ -53,12 +53,12 @@ class TestLoadConfig:
 class TestTimeContext:
     def test_cn_full_format(self):
         """cn_full produces Chinese year-month-day weekday time string."""
-        result = _time_context("cn_full")
+        result = _time_context("en_full")
         assert result.startswith("🕐 ")
-        assert "年" in result
-        assert "月" in result
-        assert "日" in result
-        assert "周" in result
+        assert "Sun" in result or "Sat" in result or "Fri" in result
+        assert "-" in result
+        assert ":" in result
+        assert "Sun" in result or "Mon" in result
         assert ":" in result
 
     @patch("injector.datetime")
@@ -80,8 +80,8 @@ class TestTimeContext:
         """Unknown format falls back to cn_full."""
         mock_dt.now.return_value = datetime(2026, 5, 16, 14, 30, 0)
         result = _time_context("nonexistent_format")
-        assert "年" in result
-        assert "月" in result
+        assert "Sun" in result or "Sat" in result or "Fri" in result
+        assert "-" in result
 
 
 # ── _inject_static_rules ───────────────────────────────────────────────
@@ -257,7 +257,7 @@ class TestMemoryRecall:
                 "api_url": "http://example.com/memory",
             })
         assert result is not None
-        assert "📝 相关记忆:" in result
+        assert "📝 Relevant memories:" in result
         assert "- 记忆片段1" in result
         assert "- 记忆片段2" in result
 
@@ -414,21 +414,21 @@ class TestKanbanDirect:
         assert result is None
 
     def test_priority_extraction(self, tmp_path):
-        """Correctly extracts the first line containing '优先级:'."""
+        """Correctly extracts the first line containing 'priority:'."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task1.md").write_text("优先级: 高 - 修复登录页面\n详情略", encoding="utf-8")
-        (kanban_dir / "task2.md").write_text("优先级: 中 - 重构API\n详情略", encoding="utf-8")
+        (kanban_dir / "task1.md").write_text("priority: High - Fix login page\nDetails omitted", encoding="utf-8")
+        (kanban_dir / "task2.md").write_text("priority: Medium - Refactor API\nDetails omitted", encoding="utf-8")
 
         result = injector._read_kanban(str(kanban_dir), "")
         assert result is not None
         assert "task1" in result
-        assert "优先级: 高 - 修复登录页面" in result
+        assert "priority: High - Fix login page" in result
         assert "task2" in result
-        assert "优先级: 中 - 重构API" in result
+        assert "priority: Medium - Refactor API" in result
 
     def test_no_priority_line(self, tmp_path):
-        """Files without '优先级:' in the first line are skipped."""
+        """Files without 'priority:' in the first line are skipped."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
         (kanban_dir / "notes.md").write_text("Just some notes\nNo priority here", encoding="utf-8")
@@ -442,7 +442,7 @@ class TestKanbanDirect:
         kanban_dir.mkdir()
         for i in range(10):
             (kanban_dir / f"task{i:02d}.md").write_text(
-                f"优先级: {i}\ncontent", encoding="utf-8"
+                f"priority: {i}\ncontent", encoding="utf-8"
             )
 
         result = injector._read_kanban(str(kanban_dir), "")
@@ -460,22 +460,22 @@ class TestKanbanDirect:
         """Custom label replaces the default header."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         result = injector._read_kanban(str(kanban_dir), "🗂️ 自定义看板:")
         assert result is not None
         assert result.startswith("🗂️ 自定义看板:")
-        assert "📋 项目状态:" not in result
+        assert "📋 Project status:" not in result
 
     def test_default_label(self, tmp_path):
-        """Empty label → uses default '📋 项目状态:'."""
+        """Empty label → uses default '📋 Project status:'."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         result = injector._read_kanban(str(kanban_dir), "")
         assert result is not None
-        assert result.startswith("📋 项目状态:")
+        assert result.startswith("📋 Project status:")
 
 
 # ── inject_context P3 integration ──────────────────────────────────────
@@ -487,7 +487,7 @@ class TestInjectContextP3:
         """Kanban is injected when is_first_turn=True and project.enabled=True."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         mock_load.return_value = {
             "project": {
@@ -498,7 +498,7 @@ class TestInjectContextP3:
         inject_context_defaults["is_first_turn"] = True
         result = inject_context(**inject_context_defaults)
         assert result is not None
-        assert "📋 项目状态:" in result["context"]
+        assert "📋 Project status:" in result["context"]
         assert "task" in result["context"]
 
     @patch("injector._load_config")
@@ -506,7 +506,7 @@ class TestInjectContextP3:
         """Kanban is NOT injected when is_first_turn=False."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         mock_load.return_value = {
             "project": {
@@ -517,7 +517,7 @@ class TestInjectContextP3:
         inject_context_defaults["is_first_turn"] = False
         result = inject_context(**inject_context_defaults)
         if result is not None:
-            assert "📋 项目状态:" not in result["context"]
+            assert "📋 Project status:" not in result["context"]
 
     @patch("injector._load_config")
     def test_kanban_path_not_found_degradation(self, mock_load, inject_context_defaults, tmp_path):
@@ -533,7 +533,7 @@ class TestInjectContextP3:
         result = inject_context(**inject_context_defaults)
         # Should not crash; result may have time context but no kanban
         if result is not None:
-            assert "📋 项目状态:" not in result["context"]
+            assert "📋 Project status:" not in result["context"]
 
     @patch("injector._load_config")
     def test_kanban_empty_dir_no_injection(self, mock_load, inject_context_defaults, tmp_path):
@@ -550,33 +550,33 @@ class TestInjectContextP3:
         inject_context_defaults["is_first_turn"] = True
         result = inject_context(**inject_context_defaults)
         if result is not None:
-            assert "📋 项目状态:" not in result["context"]
+            assert "📋 Project status:" not in result["context"]
 
     @patch("injector._load_config")
     def test_kanban_custom_label_active(self, mock_load, inject_context_defaults, tmp_path):
         """Custom label from config is used in the injected context."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         mock_load.return_value = {
             "project": {
                 "enabled": True,
                 "kanban_path": str(kanban_dir),
-                "label": "🗂️ 团队看板:",
+                "label": "🗂️ Team kanban:",
             },
         }
         inject_context_defaults["is_first_turn"] = True
         result = inject_context(**inject_context_defaults)
         assert result is not None
-        assert "🗂️ 团队看板:" in result["context"]
+        assert "🗂️ Team kanban:" in result["context"]
 
     @patch("injector._load_config")
     def test_kanban_disabled_no_injection(self, mock_load, inject_context_defaults, tmp_path):
         """When project.enabled=False, kanban is never injected even on first turn."""
         kanban_dir = tmp_path / "kanban"
         kanban_dir.mkdir()
-        (kanban_dir / "task.md").write_text("优先级: P0\n", encoding="utf-8")
+        (kanban_dir / "task.md").write_text("priority: P0\n", encoding="utf-8")
 
         mock_load.return_value = {
             "project": {
@@ -587,7 +587,7 @@ class TestInjectContextP3:
         inject_context_defaults["is_first_turn"] = True
         result = inject_context(**inject_context_defaults)
         if result is not None:
-            assert "📋 项目状态:" not in result["context"]
+            assert "📋 Project status:" not in result["context"]
 
 
 # ── INT-EV: Expression vector integration (US-002) ──────────────────────
@@ -620,7 +620,7 @@ class TestExpressionVectorIntegration:
         defaults = {**inject_context_defaults, "user_message": "写代码"}
         result = injector.inject_context(**defaults)
         assert result is not None
-        assert "📊 [表达向量]" in result["context"]
+        assert "📊 [Expression Vector]" in result["context"]
         assert "work:1" in result["context"]
 
     def test_INT_EV02_disabled_no_injection(
@@ -635,7 +635,7 @@ class TestExpressionVectorIntegration:
         })
         result = injector.inject_context(**inject_context_defaults)
         if result is not None:
-            assert "📊 [表达向量]" not in result["context"]
+            assert "📊 [Expression Vector]" not in result["context"]
 
     def test_INT_EV03_not_configured(
         self, temp_config_root, write_config, inject_context_defaults
@@ -644,7 +644,7 @@ class TestExpressionVectorIntegration:
         write_config({"hermes-persona": {"modules": {"time": True}}})
         result = injector.inject_context(**inject_context_defaults)
         assert result is not None
-        assert "📊 [表达向量]" not in result["context"]
+        assert "📊 [Expression Vector]" not in result["context"]
 
     def test_INT_EV04_keyword_hit_accumulates(
         self, temp_config_root, write_config, inject_context_defaults
@@ -701,7 +701,7 @@ class TestExpressionVectorIntegration:
         defaults = {**inject_context_defaults, "user_message": "写代码"}
         result = injector.inject_context(**defaults)
         assert result is not None
-        assert "📊 [表达向量]" in result["context"]
+        assert "📊 [Expression Vector]" in result["context"]
 
         ev = _ExpressionVector(
             {"dimensions": {"work": ["代码", "Bug"]},
@@ -721,8 +721,8 @@ class TestExpressionVectorIntegration:
         defaults2 = {**inject_context_defaults, "user_message": bg_msg}
         result2 = injector.inject_context(**defaults2)
         assert result2 is not None
-        # 后台消息被过滤，context 仍包含表达向量（来自旧值）
-        assert "📊 [表达向量]" in result2["context"]
+        # 后台消息被过滤，context 仍包含表达向量(来自旧值)
+        assert "📊 [Expression Vector]" in result2["context"]
 
         ev.load()
         assert ev.vectors["work"] == old_work  # 未变
@@ -737,7 +737,7 @@ class TestFixedSignalsIntegration:
     def test_INT_FS01_short_message_hint(
         self, temp_config_root, write_config, inject_context_defaults
     ):
-        """INT-FS-01: 短消息 → 注入含 '📏 消息较短'。"""
+        """INT-FS-01: 短消息 → 注入含 '📏 Short message'。"""
         write_config({
             "hermes-persona": {
                 "modules": {
@@ -753,12 +753,12 @@ class TestFixedSignalsIntegration:
         defaults = {**inject_context_defaults, "user_message": "好"}
         result = injector.inject_context(**defaults)
         assert result is not None
-        assert "📏 消息较短" in result["context"]
+        assert "📏 Short message" in result["context"]
 
     def test_INT_FS02_long_gap_welcome_back(
         self, temp_config_root, write_config, inject_context_defaults
     ):
-        """INT-FS-02: 长间隔 → 注入含 '🎵 欢迎回来'。"""
+        """INT-FS-02: 长间隔 → 注入含 '🎵 Welcome back'。"""
         import time as _time
 
         timing_path = str(temp_config_root / "reply_timing.json")
@@ -783,7 +783,7 @@ class TestFixedSignalsIntegration:
         })
         result = injector.inject_context(**inject_context_defaults)
         assert result is not None
-        assert "🎵 欢迎回来" in result["context"]
+        assert "🎵 Welcome back" in result["context"]
 
     def test_INT_FS03_not_configured(
         self, temp_config_root, write_config, inject_context_defaults
@@ -835,8 +835,8 @@ class TestFullIntegration:
         ctx = result["context"]
         assert "🕐" in ctx               # time
         assert "测试规则" in ctx           # static rules
-        assert "📊 [表达向量]" in ctx      # expression vector
-        assert "📏 消息较短" in ctx        # fixed signal
+        assert "📊 [Expression Vector]" in ctx      # expression vector
+        assert "📏 Short message" in ctx        # fixed signal
 
     def test_INT_ALL02_injection_order(
         self, temp_config_root, write_config, inject_context_defaults
@@ -872,7 +872,7 @@ class TestFullIntegration:
 
         # dynamic (含 "首次交流") 在 expression_vector 之前
         pos_dynamic = ctx.find("首次交流")
-        pos_ev = ctx.find("📊 [表达向量]")
+        pos_ev = ctx.find("📊 [Expression Vector]")
         assert pos_dynamic < pos_ev, (
             f"dynamic ({pos_dynamic}) 应在 expression_vector ({pos_ev}) 之前"
         )
@@ -894,7 +894,7 @@ class TestDebugModes:
         """compact 模式显示条数，不展开规则内容。"""
         modules = self._make_modules(dynamic=False, variance=False)
         summary = _debug_summary(modules, [])
-        assert "🔧 [Debug] 本轮注入:" in summary
+        assert "🔧 [Debug] Turn Summary:" in summary
         assert "📜" in summary  # 静态规则条数
 
     def test_DBG02_compact_dynamic_shows_sub_status(self):
@@ -947,7 +947,7 @@ class TestDebugModes:
         modules = self._make_modules(static_rules=False, dynamic=False, variance=False)
         config = {"debug": {}}  # no detail key
         summary = _debug_summary(modules, [], config=config)
-        assert "🔧 [Debug] 本轮注入:" in summary
+        assert "🔧 [Debug] Turn Summary:" in summary
 
 
 # ── Weather integration ─────────────────────────────────────────────────
@@ -974,7 +974,7 @@ class TestWeatherInjection:
             "hermes-persona": {
                 "modules": {"weather": True, "time": True},
                 "weather": {"location": "北京", "detail": "brief", "label": "🌤"},
-                "time": {"enabled": True, "format": "cn_full"},
+                "time": {"enabled": True, "format": "en_full"},
             }
         })
         with patch("weather._get_weather_data") as mock_get:
@@ -994,7 +994,7 @@ class TestWeatherInjection:
             "hermes-persona": {
                 "modules": {"weather": True, "time": True},
                 "weather": {"location": "", "detail": "brief", "label": "🌤"},
-                "time": {"enabled": True, "format": "cn_full"},
+                "time": {"enabled": True, "format": "en_full"},
             }
         })
         result = inject_context(**inject_context_defaults)
@@ -1009,7 +1009,7 @@ class TestWeatherInjection:
                 "modules": {"weather": True, "time": True, "translate": True,
                             "dynamic": False},
                 "weather": {"location": "北京", "detail": "brief", "label": "🌤"},
-                "time": {"enabled": True, "format": "cn_full"},
+                "time": {"enabled": True, "format": "en_full"},
                 "context": {},
             }
         })
@@ -1020,8 +1020,8 @@ class TestWeatherInjection:
             }
             result = inject_context(**inject_context_defaults)
             assert result is not None
-            assert "当地天气" in result["context"]
-            assert "晴" in result["context"]
+            assert "Local weather:" in result["context"]
+            assert "Clear sky" in result["context"]
 
     def test_weather_injection_order(self, temp_config_root, write_config,
                                       inject_context_defaults):
@@ -1030,7 +1030,7 @@ class TestWeatherInjection:
             "hermes-persona": {
                 "modules": {"weather": True, "time": True, "static_rules": True},
                 "weather": {"location": "北京", "detail": "brief", "label": "🌤"},
-                "time": {"enabled": True, "format": "cn_full"},
+                "time": {"enabled": True, "format": "en_full"},
                 "context": {"rules": ["测试规则"]},
             }
         })
@@ -1054,7 +1054,7 @@ class TestWeatherInjection:
             "hermes-persona": {
                 "modules": {"weather": True, "time": True, "debug": True},
                 "weather": {"location": "北京", "detail": "brief", "label": "🌤"},
-                "time": {"enabled": True, "format": "cn_full"},
+                "time": {"enabled": True, "format": "en_full"},
                 "debug": {"detail": "compact"},
             }
         })

@@ -17,27 +17,27 @@ from pathlib import Path
 _logger = logging.getLogger("hermes_tool_slimmer.expression_vector")
 
 
-# ── 系统消息过滤 ───────────────────────────────────────────────────────────
+# ── System message filter ────────────────────────────────────────────────────
 
 _BG_MARKER = "[IMPORTANT:"
 _BG_SIGNATURES = ["claude -p", "Command:", "Output:", "exit code"]
 _BG_MIN_LENGTH = 500
 _BG_SIGNATURE_THRESHOLD = 2
 
-# ── 维度标签默认映射 ─────────────────────────────────────────────────────────
+# ── Default dimension labels ───────────────────────────────────────────────────
 
 _DEFAULT_LABELS: dict[str, str] = {
-    "intimacy": "亲密温度",
-    "care": "关怀守护",
-    "work": "工作投入",
-    "play": "轻松玩乐",
-    "future": "未来愿景",
-    "eros": "私密温度",
+    "intimacy": "Intimacy",
+    "care": "Care",
+    "work": "Work",
+    "play": "Play",
+    "future": "Future",
+    "eros": "Eros",
 }
 
 
 def _trend(current: float, previous: float) -> str:
-    """比较当前值与上轮值，返回趋势箭头。"""
+    """Compare current value with previous turn; return trend arrow."""
     if current > previous:
         return "↑"
     elif current < previous:
@@ -47,13 +47,13 @@ def _trend(current: float, previous: float) -> str:
 
 
 def _is_background_message(msg: str) -> bool:
-    """判断是否为系统转发消息（不应计入表达向量）。
+    """Determine whether this is a system-forwarded message (should not count toward expression vector).
 
-    规则 A：系统标记匹配 — 消息中包含 "[IMPORTANT:"（覆盖后台进程通知、
-            skill 内容注入等所有系统转发消息）
-    规则 B：长度 + 特征词密度 — len > 500 且 ≥ 2 个特征词命中
-    OR 连接，命中任一规则返回 True。
-    任何异常返回 False（fail-open）。
+    Rule A: System marker match — message contains \"[IMPORTANT:\" (covers background
+            process notifications, skill content injection, etc.)
+    Rule B: Length + signature-word density — len > 500 and ≥ 2 signature hits
+    OR-connected; returns True if either rule matches.
+    Any exception returns False (fail-open).
     """
     try:
         if _BG_MARKER in msg:
@@ -68,20 +68,20 @@ def _is_background_message(msg: str) -> bool:
 
 
 class _ExpressionVector:
-    """表达向量引擎：关键词匹配 → 累加/衰减 → 磁盘持久化 → 格式化注入。"""
+    """Expression vector engine: keyword match → accumulate/decay → disk persist → format inject."""
 
     def __init__(self, cfg: dict, profile_path: str | None = None):
-        # 1. 解析 dimensions — 支持旧格式(list)和新格式(dict of dict, SPEC-006)
+        # 1. Parse dimensions — supports old format (list) and new format (dict of dict, SPEC-006)
         self.dimensions: dict[str, list[str]] = {}
         self.dimension_labels: dict[str, str] = {}
         _dim_raw = cfg.get("dimensions", {})
-        _dim_meta: dict[str, dict] = {}  # 暂存 dict 格式的元数据
+        _dim_meta: dict[str, dict] = {}  # stash dict-format metadata
         for dim_name, dim_val in _dim_raw.items():
             if isinstance(dim_val, list):
-                # 旧格式: {"work": ["kw1", "kw2"]}
+                # Old format: {"work": ["kw1", "kw2"]}
                 self.dimensions[dim_name] = list(dict.fromkeys(str(k) for k in dim_val))
             elif isinstance(dim_val, dict):
-                # 新格式 (SPEC-006): {"work": {"label": "...", "keywords": [...], "score_rules": [...]}}
+                # New format (SPEC-006): {"work": {"label": "...", "keywords": [...], "score_rules": [...]}}
                 _dim_meta[dim_name] = dim_val
                 label = dim_val.get("label", "")
                 if label:
@@ -89,7 +89,7 @@ class _ExpressionVector:
                 keywords = dim_val.get("keywords", [])
                 kp = dim_val.get("keywords_path", "")
                 if kp:
-                    # 外置关键词文件
+                    # External keyword file
                     kp_path = Path(kp)
                     if not kp_path.is_absolute():
                         kp_path = Path(__file__).resolve().parent / kp_path
@@ -104,12 +104,12 @@ class _ExpressionVector:
                 if isinstance(keywords, list) and keywords:
                     self.dimensions[dim_name] = list(dict.fromkeys(str(k) for k in keywords))
 
-        # 2. 解析 score_rules — 优先维度内嵌 → 顶部旧格式 → 默认值
+        # 2. Parse score_rules — prefer inline per-dimension → top-level old format → defaults
         self.score_rules: dict[str, tuple[float, float, float, float]] = {}
         default_rule = (1.0, -0.5, 1.0, 0.95)
         top_rules = cfg.get("score_rules", {})
         for dim_name in self.dimensions:
-            # 优先：维度 dict 内的 score_rules
+            # Prefer: score_rules inside dimension dict
             dim_cfg = _dim_meta.get(dim_name, {})
             raw = dim_cfg.get("score_rules") if "score_rules" in dim_cfg else top_rules.get(dim_name)
             if raw is None:
@@ -124,49 +124,49 @@ class _ExpressionVector:
             else:
                 self.score_rules[dim_name] = default_rule
 
-        # 3. 重置策略
+        # 3. Reset policy
         self.reset_policy: str = cfg.get("reset", "session")
         if self.reset_policy not in ("session", "daily", "none"):
             self.reset_policy = "session"
 
-        # 4. 存储路径（替换 {profile} 占位符）
+        # 4. Storage path (replace {profile} placeholder)
         default_path = str(Path(__file__).resolve().parent / "state" / "expression_vector.json")
         raw_path = cfg.get("storage_path", "") or default_path
         if profile_path:
             raw_path = raw_path.replace("{profile}", str(profile_path))
         self.storage_path: Path = Path(raw_path).expanduser()
 
-        # 5. 初始化向量（全部 0.0）
+        # 5. Initialise vectors (all 0.0)
         self.vectors: dict[str, float] = {dim: 0.0 for dim in self.dimensions}
         self._session_id: str | None = None
         self._last_updated: datetime | None = None
 
-        # 6. 向量历史（最多 500 条）
+        # 6. Vector history (max 500 entries)
         self.vector_history: deque[dict] = deque(maxlen=500)
         self._turn_counter: int = 0
 
     def update(self, user_message: str | None, session_id: str) -> None:
-        """根据用户消息更新所有维度分数。"""
-        # 0. 保存更新前快照（用于 trace 日志）
+        """Update all dimension scores based on the user message."""
+        # 0. Save pre-update snapshot (for trace log)
         snapshot_before = dict(self.vectors)
 
-        # 1. 检查重置策略
+        # 1. Check reset policy
         if self.should_reset(session_id):
             self.vectors = {dim: 0.0 for dim in self.dimensions}
 
-        # 2. 逐维度处理
+        # 2. Process each dimension
         msg_lower = (user_message or "").lower()
         for dim_name, keywords in self.dimensions.items():
             hit_score, miss_penalty, weight, decay_factor = self.score_rules[dim_name]
 
-            # 比例衰减
+            # Proportional decay
             self.vectors[dim_name] *= decay_factor
 
-            # 计算该维度关键词命中次数
+            # Count keyword hits for this dimension
             hit_count = sum(
                 self._count_keyword(msg_lower, kw)
                 for kw in keywords
-                if kw  # 跳过空字符串
+                if kw  # skip empty strings
             )
 
             if hit_count > 0:
@@ -174,15 +174,15 @@ class _ExpressionVector:
             else:
                 self.vectors[dim_name] += miss_penalty * weight
 
-            # 永不跌破 0
+            # Never drop below 0
             self.vectors[dim_name] = max(0.0, self.vectors[dim_name])
 
-        # 3. 更新元数据
+        # 3. Update metadata
         self._last_updated = datetime.now()
         self._session_id = session_id
         self._turn_counter += 1
 
-        # 4. trace 日志：记录发生变化的维度
+        # 4. Trace log: record dimensions that changed
         if _logger.isEnabledFor(logging.DEBUG):
             changed_parts = []
             for dim_name in sorted(self.vectors):
@@ -202,10 +202,10 @@ class _ExpressionVector:
                 )
 
     def _count_keyword(self, text: str, keyword: str) -> int:
-        """根据关键词类型自动选择匹配策略。
+        """Auto-select matching strategy based on keyword type.
 
-        ASCII 短词（≤4 字符）→ \\b 词边界正则，避免子串误命中
-        中文 / 长英文短语 → str.count() 子串匹配
+        ASCII short words (≤4 chars) → \\b word-boundary regex, avoiding substring false-positives
+        Chinese / long English phrases → str.count() substring matching
         """
         try:
             if keyword.isascii() and len(keyword) <= 4:
@@ -215,17 +215,17 @@ class _ExpressionVector:
                 return len(pattern.findall(text))
             return text.count(keyword.lower())
         except Exception:
-            # 正则编译失败 → fallback 子串匹配
+            # Regex compile failed → fallback to substring matching
             return text.count(keyword.lower())
 
     def should_reset(self, current_session_id: str) -> bool:
-        """检查是否需要重置向量。"""
+        """Check whether vectors should be reset."""
         if self.reset_policy == "none":
             return False
 
         if self.reset_policy == "session":
             if self._session_id is None:
-                return False  # 首次加载不清零
+                return False  # First load: don't reset
             return current_session_id != self._session_id
 
         if self.reset_policy == "daily":
@@ -236,10 +236,11 @@ class _ExpressionVector:
         return False
 
     def load(self) -> None:
-        """从磁盘加载向量状态。文件不存在或格式错误时保持初始值。
+        """Load vector state from disk. Keeps initial values on missing/corrupt file.
 
-        旧默认路径 fallback（SPEC 4.3）：新路径不存在时尝试从旧默认路径
-        ~/.hermes/expression_vector.json 读取，首次 save 时自然迁移到新路径。
+        Old default path fallback (SPEC 4.3): when the new path doesn't exist,
+        try reading from ~/.hermes/expression_vector.json; on first save it
+        naturally migrates to the new path.
         """
         try:
             load_path = self.storage_path
@@ -264,24 +265,24 @@ class _ExpressionVector:
             if ts:
                 self._last_updated = datetime.fromisoformat(ts)
 
-            # 加载向量历史（向后兼容：旧数据无此字段时初始化为空）
+            # Load vector history (backward compatible: old data has no such field → init empty)
             history_raw = data.get("vector_history")
             if isinstance(history_raw, list):
                 self.vector_history = deque(history_raw, maxlen=500)
             else:
                 self.vector_history = deque(maxlen=500)
 
-            # 加载 turn_counter（向后兼容：旧数据无此字段时初始化为 0）
+            # Load turn_counter (backward compatible: old data has no such field → init 0)
             self._turn_counter = int(data.get("turn_counter", 0))
         except (json.JSONDecodeError, OSError, ValueError, TypeError):
             return
 
     def save(self) -> None:
-        """将向量状态写入磁盘。创建父目录（如果不存在）。"""
+        """Write vector state to disk. Creates parent directories if needed."""
         try:
             self.storage_path.parent.mkdir(parents=True, exist_ok=True)
 
-            # 追加一条历史记录
+            # Append a history record
             self.vector_history.append({
                 "turn": self._turn_counter,
                 "session_id": self._session_id,
@@ -306,29 +307,31 @@ class _ExpressionVector:
                 encoding="utf-8",
             )
         except OSError:
-            pass  # 磁盘写入失败 → 静默降级
+            pass  # Disk write failure → silent degradation
 
     def format_inject(self, turn_count: int) -> str:
-        """格式化表达向量为注入文本。"""
+        """Format expression vector into injection text."""
         dim_parts = [
             f"{name}:{int(round(val))}"
             for name, val in sorted(self.vectors.items())
         ]
         dim_str = " ".join(dim_parts)
-        return f"📊 [表达向量] {dim_str} | 第 {turn_count} 轮"
+        return f"📊 [Expression Vector] {dim_str} | Turn {turn_count}"
 
     def top3(self, n: int = 3, trend: bool = True) -> list[tuple[str, float, str]]:
-        """返回排序后的 top n 维度信息。
+        """Return sorted top-n dimension info.
 
-        按向量值降序排列，取前 n 个。分值为 0 的维度不返回。
-        trend_arrow 为空字符串当 trend=False 或无法计算趋势时。
+        Sorted by vector value descending, takes top n. Dimensions with score 0
+        are not returned. trend_arrow is empty when trend=False or trend cannot
+        be calculated.
 
         Args:
-            n: 返回维度数量，默认 3。
-            trend: 是否计算趋势箭头。
+            n: Number of dimensions to return, default 3.
+            trend: Whether to compute trend arrows.
 
         Returns:
-            list of (label, score, trend_arrow)。少于 n 个维度时有几个返回几个。
+            list of (label, score, trend_arrow). Returns fewer than n when
+            fewer dimensions have non-zero scores.
         """
         sorted_dims = sorted(
             [(dim, val) for dim, val in self.vectors.items() if val > 0],
@@ -356,7 +359,7 @@ class _ExpressionVector:
         return result
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# SPEC-006: 关键词匹配引擎（jieba 分词 + 同义词扩展 + 否定检测）
+# SPEC-006: Keyword matching engine (jieba tokenisation + synonym expansion + negation detection)
 # ═══════════════════════════════════════════════════════════════════════════════
 
 _RELOAD_KEYWORDS = False
@@ -379,10 +382,10 @@ _SYNONYMS_FILE = "synonyms.json"
 
 
 class _KeywordMatcher:
-    """基于 jieba 分词的关键词维度匹配引擎（SPEC-006）。
+    """Jieba-based keyword dimension matching engine (SPEC-006).
 
-    加载关键词词典文件，对用户消息进行分词、同义词扩展、否定检测，
-    返回触发的维度列表。
+    Loads keyword dictionary files, tokenises user messages, expands synonyms,
+    detects negation, and returns the list of triggered dimensions.
     """
 
     def __init__(self, keywords_dir: Path) -> None:
