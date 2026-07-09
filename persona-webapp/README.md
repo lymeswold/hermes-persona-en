@@ -74,3 +74,30 @@ another machine:
 - The `mem_api` field in the UI is an optional memory POST endpoint
   (`http://localhost:8000/query` by default); leave it blank if unused.
 - The backend writes `persona-config.json` verbatim — keep valid JSON.
+
+## Machine-specific config
+
+The bundled `persona-config.json` in this repo is the **author's example**
+(originally `weather.location: London` with an English/Italian language rule).
+It is tracked in the repo so the file exists, but on each machine you should
+edit it to suit that host:
+
+- **`weather.location`** — set to the machine's actual city (e.g. `Berlin`,
+  `New York`) so the persona's weather context is correct.
+- **`language`** — keep `English` (or your preferred language) so Hermes is
+  not fed mixed-language context. The whole point of this English fork is to
+  keep the persona's injected strings in English.
+- **`mem_api`** — optional; leave blank unless you run a local memory endpoint.
+
+On Linux the config file lives at `$HERMES_HOME/plugins/hermes-persona/
+persona-config.json`. On Windows, after cloning to
+`%USERPROFILE%\.hermes\plugins\hermes-persona`, edit that same path, or point
+the webapp at a custom location with:
+
+```powershell
+$env:HERMES_PERSONA_DIR = "C:\path\to\hermes-persona"
+```
+
+Then start the webapp and use its UI at <http://localhost:55469> to edit and
+save. Changes are written straight to `persona-config.json` — no commit
+needed (the config is per-machine state, not repo state).
