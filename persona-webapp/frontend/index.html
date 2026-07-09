@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>hermes-persona configurator</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #d29922;
+    --accent-2: #3fb950;
+    --danger: #f85149;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 16px; margin: 0; }
+  header .meta { color: var(--muted); font-size: 12px; }
+  header .actions { display: flex; gap: 10px; }
+
+  button.primary {
+    background: #238636; color: white; border: 1px solid rgba(240,246,252,0.1);
+    padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 13px;
+  }
+  button.primary:hover { filter: brightness(1.1); }
+  button.secondary {
+    background: #21262d; color: var(--text); border: 1px solid var(--border);
+    padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 13px;
+  }
+  button.secondary:hover { background: #30363d; }
+  button.ghost {
+    background: transparent; color: var(--accent); border: 1px solid transparent;
+    padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 13px;
+  }
+  button.ghost:hover { border-color: var(--border); }
+
+  main {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 18px;
+    padding: 18px;
+  }
+  @media (max-width: 960px) {
+    main { grid-template-columns: 1fr; }
+    nav { position: static; }
+  }
+
+  nav { position: sticky; top: 78px; align-self: start; }
+  nav button {
+    display: block; width: 100%; text-align: left;
+    background: transparent; color: var(--text);
+    border: 1px solid transparent; border-radius: 6px;
+    padding: 8px 10px; margin-bottom: 4px; cursor: pointer; font-size: 13px;
+  }
+  nav button:hover { background: #1c2129; }
+  nav button.active { background: #1c2129; border-color: var(--border); }
+
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+    scroll-margin-top: 90px;
+  }
+  section h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--muted); margin: 0 0 12px;
+  }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input[type="text"], input[type="number"], textarea, select {
+    width: 100%; background: #0d1117; color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 10px; font-family: inherit; font-size: 13px;
+  }
+  textarea { min-height: 88px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  input:focus, textarea:focus, select:focus { outline: 1px solid var(--accent); }
+
+  .toggle {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 13px;
+  }
+  .toggle input { accent-color: var(--accent-2); width: 16px; height: 16px; }
+
+  .field { margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+
+  details {
+    border: 1px solid var(--border); border-radius: 6px; padding: 10px;
+    margin-bottom: 10px; background: #0d1117;
+  }
+  summary { cursor: pointer; font-size: 13px; color: var(--text); font-weight: 500; }
+  details[open] summary { margin-bottom: 8px; }
+
+  pre.json {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px; font-size: 12px; overflow: auto; max-height: 360px;
+  }
+
+  .hint {
+    font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.5;
+  }
+  .hint code {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 4px;
+    padding: 1px 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .status { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .status.error { color: var(--danger); }
+  .status.ok { color: var(--accent-2); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>hermes-persona configurator</h1>
+    <div class="meta" id="path">persona-config.json</div>
+  </div>
+  <div class="actions">
+    <button class="ghost" onclick="window.open('reference.html','_blank')">open reference ↗</button>
+    <button class="secondary" id="restartBtn">restart gateway</button>
+    <button class="primary" id="saveBtn">save config</button>
+  </div>
+  <div id="status" class="status"></div>
+</header>
+
+<main>
+  <nav id="nav"></nav>
+  <div id="content"></div>
+</main>
+
+<script>
+// ---------- State ----------
+let current = {};
+
+// ---------- Helpers ----------
+function el(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+}
+function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function val(id, fallback="") { const v=document.getElementById(id); return v ? (v.value||fallback) : fallback; }
+function boolVal(id) { const v=document.getElementById(id); return v ? v.checked : false; }
+function set(id, value) { const v=document.getElementById(id); if(v) v.value=value; }
+
+function text(id, value, placeholder="") {
+  const i = document.createElement("input");
+  i.type = "text"; i.id = id; i.value = value; i.placeholder = placeholder;
+  i.addEventListener("input", schedulePreview);
+  return i;
+}
+function num(id, value) {
+  const i = document.createElement("input");
+  i.type = "number"; i.id = id; i.value = String(value);
+  i.addEventListener("input", schedulePreview);
+  return i;
+}
+function checkbox(id, checked) {
+  const i = document.createElement("input");
+  i.type = "checkbox"; i.id = id; i.checked = checked;
+  i.addEventListener("change", schedulePreview);
+  return i;
+}
+function select(id, value, options) {
+  const s = document.createElement("select");
+  s.id = id; s.value = value;
+  options.forEach(o => {
+    const o2 = document.createElement("option");
+    o2.value = o; o2.textContent = o; s.appendChild(o2);
+  });
+  s.addEventListener("change", schedulePreview);
+  return s;
+}
+
+function field(label, inputEl, hint="") {
+  const wrap = el("div", "field");
+  const lbl = document.createElement("label");
+  lbl.textContent = label;
+  wrap.appendChild(lbl);
+  wrap.appendChild(inputEl);
+  if (hint) {
+    const h = el("div", "hint", hint);
+    wrap.appendChild(h);
+  }
+  return wrap;
+}
+
+function area(id, value, placeholder="", hint="") {
+  const ta = document.createElement("textarea");
+  ta.id = id; ta.value = value; ta.placeholder = placeholder;
+  ta.addEventListener("input", schedulePreview);
+  const wrap = el("div");
+  wrap.appendChild(ta);
+  if (hint) {
+    const h = el("div", "hint", hint);
+    wrap.appendChild(h);
+  }
+  return wrap;
+}
+
+// ---------- Gather ----------
+function gather() {
+  const out = {};
+
+  const modules = {};
+  modules.time = boolVal("m_time");
+  modules.weather = boolVal("m_weather");
+  modules.static_rules = boolVal("m_static_rules");
+  modules.variance = boolVal("m_variance");
+  modules.expression_vector = boolVal("m_expression_vector");
+  modules.fixed_signals = boolVal("m_fixed_signals");
+  modules.memory = boolVal("m_memory");
+  modules.kanban = boolVal("m_kanban");
+  modules.translate = boolVal("m_translate");
+  modules.debug = boolVal("m_debug");
+  modules.dynamic = {
+    time_slots: boolVal("m_dynamic_time_slots"),
+    turn_stage: boolVal("m_dynamic_turn_stage"),
+    keyword: boolVal("m_dynamic_keyword"),
+  };
+  const sb = val("m_sources_blacklist").split(",").map(s=>s.trim()).filter(Boolean);
+  if (sb.length) modules.sources_blacklist = sb;
+  out.modules = modules;
+
+  out.time = { enabled: boolVal("t_enabled"), format: val("t_format") };
+
+  out.weather = {
+    location: val("w_location"),
+    detail: val("w_detail"),
+    cache_ttl_minutes: parseInt(val("w_cache"), 10) || 30,
+    label: val("w_label") || "🌤",
+  };
+
+  out.context = {
+    rules: val("c_rules").split("\n").map(s=>s.trim()).filter(Boolean),
+    rules_first_turn_only: val("c_rules_first").split("\n").map(s=>s.trim()).filter(Boolean),
+  };
+
+  const dy = {};
+  try { dy.time_slots = JSON.parse(val("d_time_slots") || "{}"); } catch (e) { dy.time_slots = {}; }
+  try { dy.turn_stage = JSON.parse(val("d_turn_stage") || "{}"); } catch (e) { dy.turn_stage = {}; }
+  try { dy.keywords = JSON.parse(val("d_keywords") || "[]"); } catch (e) { dy.keywords = []; }
+  out.dynamic = dy;
+
+  out.expression_vector = {
+    enabled: boolVal("e_enabled"),
+    reset: val("e_reset"),
+    storage_path: val("e_storage"),
+    dimensions: {},
+  };
+  try { out.expression_vector.dimensions = JSON.parse(val("e_dimensions") || "{}"); } catch (e) { out.expression_vector.dimensions = {}; }
+  try { out.expression_vector.score_rules = JSON.parse(val("e_score_rules") || "{}"); } catch (e) { out.expression_vector.score_rules = {}; }
+
+  const fs = {};
+  try { fs.message_length = JSON.parse(val("f_message_length") || "{}"); } catch (e) { fs.message_length = {}; }
+  try { fs.reply_gap = JSON.parse(val("f_reply_gap") || "{}"); } catch (e) { fs.reply_gap = {}; }
+  try { fs.daily_turn_count = JSON.parse(val("f_daily_turn_count") || "{}"); } catch (e) { fs.daily_turn_count = {}; }
+  out.fixed_signals = fs;
+
+  try { out.variance = JSON.parse(val("v_text") || "{}"); } catch (e) { out.variance = {}; }
+
+  out.memory = { enabled: boolVal("mem_enabled"), api_url: val("mem_api"), max_results: parseInt(val("mem_max"), 10) || 3 };
+
+  out.project = {
+    enabled: boolVal("p_enabled"),
+    kanban_path: val("p_path"),
+    label: val("p_label"),
+  };
+
+  out.guard = {
+    enabled: boolVal("g_enabled"),
+    rules: { blocked: [], require_confirmation: [] },
+    audit: {},
+  };
+  try { out.guard.rules.blocked = JSON.parse(val("g_blocked") || "[]"); } catch (e) { out.guard.rules.blocked = []; }
+  try { out.guard.rules.require_confirmation = JSON.parse(val("g_confirm") || "[]"); } catch (e) { out.guard.rules.require_confirmation = []; }
+  try { out.guard.audit = JSON.parse(val("g_audit") || "{}"); } catch (e) { out.guard.audit = {}; }
+
+  out.debug = { enabled: boolVal("d_enabled"), detail: val("d_detail") };
+  out.locales = val("i_locales");
+
+  return { "hermes-persona": out };
+}
+
+// ---------- Render ----------
+let previewTimer = null;
+function schedulePreview() {
+  if (previewTimer) cancelAnimationFrame(previewTimer);
+  previewTimer = requestAnimationFrame(updatePreview);
+}
+function updatePreview() {
+  try {
+    current = gather();
+    const el2 = document.getElementById("rawJson");
+    if (el2) el2.textContent = JSON.stringify(current, null, 2);
+  } catch (e) {
+    // ignore transient parse errors
+  }
+}
+
+// ---------- I/O ----------
+async function saveConfig() {
+  const status = document.getElementById("status");
+  try {
+    const payload = gather();
+    const body = JSON.stringify(payload, null, 2);
+    const res = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(text || res.statusText);
+    }
+    if (status) { status.className = "status ok"; status.textContent = `saved to ${personaConfigPath}`; }
+  } catch (e) {
+    if (status) { status.className = "status error"; status.textContent = `save failed: ${e.message}`; }
+  }
+}
+
+async function restartGateway() {
+  const status = document.getElementById("status");
+  try {
+    const res = await fetch("/api/restart", { method: "POST" });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.stderr || data.stdout || "unknown error");
+    if (status) { status.className = "status ok"; status.textContent = "gateway restarting…"; }
+  } catch (e) {
+    if (status) { status.className = "status error"; status.textContent = `restart failed: ${e.message}`; }
+  }
+}
+
+// ---------- Build ----------
+function buildNav(items) {
+  const nav = document.getElementById("nav");
+  nav.innerHTML = "";
+  items.forEach((s, i) => {
+    const btn = document.createElement("button");
+    btn.textContent = `§ ${s.title}`;
+    btn.onclick = () => {
+      if (s.scroll) s.scroll();
+      else {
+        const target = document.getElementById(s.id);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    };
+    nav.appendChild(btn);
+  });
+}
+
+function sectionWrap(title) {
+  const s = el("section");
+  s.id = title.replace(/[^a-z0-9]/gi, "").toLowerCase();
+  s.innerHTML = `<h2>§ ${title}</h2>`;
+  return s;
+}
+
+function build() {
+  const content = document.getElementById("content");
+  content.innerHTML = "";
+
+  const root = current["hermes-persona"] || {};
+  const mods = root.modules || {};
+  const dyn = root.dynamic || {};
+  const fs = root.fixed_signals || {};
+  const ev = root.expression_vector || {};
+  const guard = root.guard || {};
+  const d = root.debug || {};
+
+  // 01 modules
+  {
+    const wrap = sectionWrap("modules");
+    wrap.appendChild(el("div", "hint", "Enable or disable each module. Disabled modules are skipped entirely during injection."));
+    const rows = [
+      ["m_time", "time", "Time awareness", mods.time !== false],
+      ["m_weather", "weather", "Weather", mods.weather !== false],
+      ["m_static_rules", "static_rules", "Static rules", mods.static_rules !== false],
+      ["m_dynamic_time_slots", "dynamic.time_slots", "Dynamic · time slots", dyn.time_slots !== false],
+      ["m_dynamic_turn_stage", "dynamic.turn_stage", "Dynamic · turn stage", dyn.turn_stage !== false],
+      ["m_dynamic_keyword", "dynamic.keyword", "Dynamic · keyword", dyn.keyword !== false],
+      ["m_variance", "variance", "Variance", mods.variance !== false],
+      ["m_expression_vector", "expression_vector", "Expression vector", mods.expression_vector !== false],
+      ["m_fixed_signals", "fixed_signals", "Fixed signals", mods.fixed_signals !== false],
+      ["m_memory", "memory", "Memory recall", mods.memory !== false],
+      ["m_kanban", "kanban", "Kanban / Project", mods.kanban !== false],
+      ["m_debug", "debug", "Debug", mods.debug !== false],
+      ["m_translate", "translate", "Translate narrative", mods.translate !== false],
+    ];
+    rows.forEach(([id, key, label, checked]) => {
+      const t = el("label", "toggle", "");
+      const cb = checkbox(id, checked);
+      cb.dataset.moduleKey = key;
+      t.appendChild(cb);
+      t.appendChild(document.createTextNode(" " + label));
+      wrap.appendChild(t);
+      wrap.appendChild(document.createElement("br"));
+    });
+    wrap.appendChild(el("div", "hint", `<strong>sources_blacklist</strong>: comma-separated sources that receive only time context and skip personality injection / turn counting. Common values: <code>cron</code>, <code>api_server</code>, <code>webhook</code>, <code>msgraph_webhook</code>.`));
+    wrap.appendChild(field("sources_blacklist", text("m_sources_blacklist", (mods.sources_blacklist || []).join(", "), "cron, api_server, webhook"), "(comma-separated)"));
+    content.appendChild(wrap);
+  }
+
+  // 02 time
+  {
+    const wrap = sectionWrap("time awareness");
+    wrap.appendChild(field("enabled", checkbox("t_enabled", root.time?.enabled !== false), "Time awareness injection"));
+    const f = field("format", select("t_format", root.time?.format || "en_full", ["en_full", "iso", "compact"]), "");
+    const hint = el("div", "hint", `<code>en_full</code> → 2026-05-22 Fri 11:30 · <code>iso</code> → 2026-05-22T11:30:00 · <code>compact</code> → 05/22 11:30`);
+    f.appendChild(hint);
+    wrap.appendChild(f);
+    content.appendChild(wrap);
+  }
+
+  // 03 weather
+  {
+    const wrap = sectionWrap("weather");
+    wrap.appendChild(field("location", text("w_location", root.weather?.location || "", "Beijing"), "City name for Open-Meteo. Leave empty to disable."));
+    const fDetail = field("detail", select("w_detail", root.weather?.detail || "brief", ["brief", "full"]), "");
+    fDetail.appendChild(el("div", "hint", "<code>brief</code> = temp + weather; <code>full</code> = + humidity + wind"));
+    wrap.appendChild(fDetail);
+    wrap.appendChild(field("cache_ttl_minutes", num("w_cache", root.weather?.cache_ttl_minutes ?? 30), "Cache TTL in minutes."));
+    wrap.appendChild(field("label", text("w_label", root.weather?.label || "🌤", "🌤"), "Emoji prefix used in direct injection mode."));
+    content.appendChild(wrap);
+  }
+
+  // 04 static rules
+  {
+    const wrap = sectionWrap("static rules");
+    const ctx = root.context || {};
+    wrap.appendChild(field("rules", area("c_rules", (ctx.rules || []).join("\n"), "One rule per line. Injected on every turn."), "One behavioural rule per line."));
+    wrap.appendChild(field("rules_first_turn_only", area("c_rules_first", (ctx.rules_first_turn_only || []).join("\n"), "One rule per line. Injected on the first turn only."), "First-turn bootstrap instructions."));
+    content.appendChild(wrap);
+  }
+
+  // 05 dynamic rules
+  {
+    const wrap = sectionWrap("dynamic rules");
+    wrap.appendChild(el("div", "hint", "JSON syntax required. All matching entries fire simultaneously."));
+    [
+      ["d_time_slots", "time_slots", dyn.time_slots !== false ? (dyn.time_slots || {}) : {}, '{\n  "06:00-09:00": ["Keep your tone fresh and energetic"]\n}', 'Keys are time ranges like <code>"06:00-09:00"</code>. Values are arrays of rule text.'],
+      ["d_turn_stage", "turn_stage", dyn.turn_stage !== false ? (dyn.turn_stage || {}) : {}, '{\n  "first_turn": ["Session starting, keep tone fresh"],\n  "after_100": ["Deep conversation phase"]\n}', 'Keys: <code>first_turn</code> or <code>after_&lt;count&gt;</code>; largest reached wins.'],
+      ["d_keywords", "keywords", dyn.keyword !== false ? (dyn.keywords || []) : [], '[\n  { "pattern": "code|bug|architecture", "rules": ["Switch to technical analysis mode"] }\n]', 'Array of objects with <code>pattern</code> (regex) and <code>rules</code> (array of strings). All matching entries fire simultaneously.'],
+    ].forEach(([id, key, val, placeholder, hint]) => {
+      wrap.appendChild(field(key, area(id, JSON.stringify(val, null, 2), placeholder, hint), ""));
+    });
+    content.appendChild(wrap);
+  }
+
+  // 06 expression vector
+  {
+    const wrap = sectionWrap("expression vector");
+    wrap.appendChild(field("enabled", checkbox("e_enabled", ev.enabled !== false), "Enable expression vector module"));
+    const fReset = field("reset", select("e_reset", ev.reset || "session", ["session", "daily", "none"]), "");
+    fReset.appendChild(el("div", "hint", "session = reset per session; daily = reset at day boundary; none = accumulate forever"));
+    wrap.appendChild(fReset);
+    wrap.appendChild(field("storage_path", text("e_storage", ev.storage_path || "", "state/expression_vector.json (auto)"), "Persistence file for scores."));
+    wrap.appendChild(field("dimensions (JSON)", area("e_dimensions", JSON.stringify(ev.dimensions || {}, null, 2), '{\n  "technical": {\n    "label": "Technical Discussion",\n    "keywords_path": "keywords/technical.json",\n    "score_rules": [1, -0.5, 2, 0.95]\n  }\n}', "Each dimension needs <code>label</code>, <code>keywords_path</code>, <code>score_rules: [hit_bonus, miss_penalty, weight, decay_factor]</code>.")));
+    wrap.appendChild(field("score_rules (JSON)", area("e_score_rules", JSON.stringify(ev.score_rules || {}, null, 2), '{ "default": [1, -0.5, 1, 0.95] }', "Optional global defaults for dimensions.")));
+    content.appendChild(wrap);
+  }
+
+  // 07 fixed signals
+  {
+    const wrap = sectionWrap("fixed signals");
+    wrap.appendChild(el("div", "hint", "Automatic signals based on message content / timing."));
+
+    const makeDet = (title, config) => {
+      const det = el("details");
+      const sum = document.createElement("summary");
+      sum.textContent = title;
+      det.appendChild(sum);
+      det.appendChild(field("config", area("f_"+title, JSON.stringify(config || {}, null, 2), "{ \"enabled\": true, ... }", title === "message_length" ? "Injects a brevity hint when user message is shorter than <code>threshold</code>." : title === "reply_gap" ? "Welcome-back hint after silence. <code>threshold_minutes</code>." : "Accumulates daily turns; <code>thresholds</code> inject rules at named values.")));
+      return det;
+    };
+    wrap.appendChild(makeDet("message_length", fs.message_length));
+    wrap.appendChild(makeDet("reply_gap", fs.reply_gap));
+    wrap.appendChild(makeDet("daily_turn_count", fs.daily_turn_count));
+    content.appendChild(wrap);
+  }
+
+  // 08 variance
+  {
+    const wrap = sectionWrap("variance");
+    wrap.appendChild(field("variance (JSON)", area("v_text", JSON.stringify(root.variance || {}, null, 2), '{\n  "body_language": { "probability": 0.5, "variants": ["..."] }\n}', "<code>probability</code>: 0–1; <code>variants</code>: array of complete sentences; one picked at random when triggered.")));
+    content.appendChild(wrap);
+  }
+
+  // 09 memory
+  {
+    const wrap = sectionWrap("memory");
+    wrap.appendChild(field("enabled", checkbox("mem_enabled", root.memory?.enabled || false), "External memory recall (requires httpx)"));
+    wrap.appendChild(field("api_url", text("mem_api", root.memory?.api_url || "", "http://localhost:8000/query"), "POST endpoint that accepts <code>{'query':'...','limit':N}</code>"));
+    wrap.appendChild(field("max_results", num("mem_max", root.memory?.max_results ?? 3), "Query limit per call"));
+    content.appendChild(wrap);
+  }
+
+  // 10 kanban
+  {
+    const wrap = sectionWrap("kanban");
+    const proj = root.project || {};
+    wrap.appendChild(field("enabled", checkbox("p_enabled", proj.enabled || false), "First-turn injection only"));
+    wrap.appendChild(field("kanban_path", text("p_path", proj.kanban_path || "", "/path/to/your/kanban/directory"), "Directory with project docs."));
+    wrap.appendChild(field("label", text("p_label", proj.label || "", "📋 Project Status:"), "Prefix text injected before project content."));
+    content.appendChild(wrap);
+  }
+
+  // 11 guard
+  {
+    const wrap = sectionWrap("guard");
+    wrap.appendChild(field("enabled", checkbox("g_enabled", guard.enabled !== false), "Tool-call safety checks"));
+    wrap.appendChild(field("rules.blocked (JSON)", area("g_blocked", JSON.stringify((guard.rules && guard.rules.blocked) || [], null, 2), '[ { "pattern": "rm -rf", "reason": "..." } ]', "Hard-block patterns. Tool call is rejected before the LLM sees it.")));
+    wrap.appendChild(field("rules.require_confirmation (JSON)", area("g_confirm", JSON.stringify((guard.rules && guard.rules.require_confirmation) || [], null, 2), '[ { "pattern": "sudo", "reason": "..." } ]', "Show confirmation UI before executing.")));
+    wrap.appendChild(field("audit (JSON)", area("g_audit", JSON.stringify(guard.audit || {}, null, 2), '{ "enabled": true, "log_path": "~/.hermes/..." }', "Logs block/confirm events.")));
+    content.appendChild(wrap);
+  }
+
+  // 12 debug & translate
+  {
+    const wrap = sectionWrap("debug & translate");
+    wrap.appendChild(field("modules.debug", checkbox("m_debug", mods.debug !== false), "Append injection breakdown to LLM output."));
+    wrap.appendChild(field("modules.translate", checkbox("m_translate", !!mods.translate), "Convert directives into natural-language self-narrative."));
+    const fDetail = field("debug.detail", select("d_detail", (d.detail || "compact"), ["compact", "basic", "detailed"]), "");
+    fDetail.appendChild(el("div", "hint", "compact = summary; basic = summary; detailed = full breakdown"));
+    wrap.appendChild(fDetail);
+    content.appendChild(wrap);
+  }
+
+  // 13 source filter
+  {
+    const wrap = sectionWrap("source filter");
+    wrap.appendChild(field("sources_blacklist", text("m_sources_blacklist", (mods.sources_blacklist || []).join(", "), "cron, api_server, webhook"), "Common values: <code>cron</code>, <code>api_server</code>, <code>webhook</code>, <code>msgraph_webhook</code>."));
+    content.appendChild(wrap);
+  }
+
+  // 15 i18n
+  {
+    const wrap = sectionWrap("i18n");
+    wrap.appendChild(field("locales", text("i_locales", root.locales || "en", "en"), "Built-in: <code>en</code> and <code>zh</code>."));
+    content.appendChild(wrap);
+  }
+
+  // generated JSON
+  {
+    const wrap = sectionWrap("generated JSON (live preview)");
+    const pre = document.createElement("pre");
+    pre.className = "json"; pre.id = "rawJson";
+    wrap.appendChild(pre);
+    wrap.appendChild(el("div", "hint", "This preview updates as you edit the form. Save uses the same generated JSON."));
+    content.appendChild(wrap);
+  }
+
+  // json nav items
+  const items = [
+    { id: "top", title: "top", scroll: () => window.scrollTo({top:0, behavior:"smooth"}) },
+    { id: "modules", title: "01 · modules" },
+    { id: "time awareness", title: "02 · time" },
+    { id: "weather", title: "03 · weather" },
+    { id: "static rules", title: "04 · static rules" },
+    { id: "dynamic rules", title: "05 · dynamic rules" },
+    { id: "expression vector", title: "06 · expression vector" },
+    { id: "fixed signals", title: "07 · fixed signals" },
+    { id: "variance", title: "08 · variance" },
+    { id: "memory", title: "09 · memory" },
+    { id: "kanban", title: "10 · kanban" },
+    { id: "guard", title: "11 · guard" },
+    { id: "debug translate", title: "12 · debug & translate" },
+    { id: "source filter", title: "13 · source filter" },
+    { id: "i18n", title: "15 · i18n" },
+    { id: "generated json live preview", title: "generated JSON" },
+  ];
+  buildNav(items);
+
+  updatePreview();
+}
+
+// ---------- Init ----------
+// Path is resolved by the backend; this is just a display label.
+const personaConfigPath = "persona-config.json (resolved by backend)";
+document.getElementById("path").textContent = personaConfigPath;
+document.getElementById("saveBtn").addEventListener("click", saveConfig);
+document.getElementById("restartBtn").addEventListener("click", restartGateway);
+
+fetch("/api/config")
+  .then(r => r.json())
+  .then(data => { current = data; build(); })
+  .catch(err => {
+    current = { "hermes-persona": {} };
+    build();
+    document.getElementById("content").prepend(el("div", "status error", `failed to load config: ${err.message}`));
+  });
+</script>
+</body>
+</html>

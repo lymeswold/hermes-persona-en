@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>hermes-persona — config reference</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #d29922;
+    --accent-2: #3fb950;
+    --danger: #f85149;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  header h1 { font-size: 16px; margin: 0; }
+  header .crumb { color: var(--muted); font-size: 12px; }
+  header .actions a { color: var(--accent); text-decoration: none; font-size: 13px; }
+
+  main {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 18px;
+    padding: 18px;
+  }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  nav { position: sticky; top: 18px; align-self: start; }
+  nav button {
+    display: block; width: 100%; text-align: left;
+    background: transparent; color: var(--text);
+    border: 1px solid transparent; border-radius: 6px;
+    padding: 8px 10px; margin-bottom: 4px; cursor: pointer; font-size: 13px;
+  }
+  nav button:hover { background: #1c2129; }
+  nav button.active { background: #1c2129; border-color: var(--border); }
+
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  section h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--muted); margin: 0 0 10px;
+  }
+  section h3 { font-size: 13px; margin: 14px 0 6px; color: var(--text); }
+  section p, section li { font-size: 13px; line-height: 1.6; color: var(--text); }
+  section ul { padding-left: 18px; }
+  section code {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 4px;
+    padding: 1px 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px;
+  }
+  pre {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px; font-size: 12px; overflow: auto; max-height: 340px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--border); vertical-align: top; }
+  thead th { color: var(--muted); font-weight: 500; border-top: 0; }
+  td code { white-space: nowrap; }
+  .dim { color: var(--muted); }
+
+  details { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; background: #0d1117; }
+  summary { cursor: pointer; font-size: 13px; color: var(--text); font-weight: 500; }
+  details[open] summary { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>hermes-persona — configuration reference</h1>
+    <div class="crumb">14 modules · sourced from README_EN.md</div>
+  </div>
+  <div class="actions">
+    <a href="/">← back to configurator</a>
+  </div>
+</header>
+<main>
+  <nav id="nav"></nav>
+  <div id="content"></div>
+</main>
+
+<script>
+const SECTIONS = [
+  { id: "modules", title: "01 · modules" },
+  { id: "time", title: "02 · time awareness" },
+  { id: "weather", title: "03 · weather" },
+  { id: "static_rules", title: "04 · static rules" },
+  { id: "dynamic", title: "05 · dynamic rules" },
+  { id: "expression_vector", title: "06 · expression vector" },
+  { id: "fixed_signals", title: "07 · fixed signals" },
+  { id: "variance", title: "08 · variance" },
+  { id: "memory", title: "09 · memory" },
+  { id: "kanban", title: "10 · kanban" },
+  { id: "guard", title: "11 · guard" },
+  { id: "translate", title: "12 · translate" },
+  { id: "source_filter", title: "13 · source filter" },
+  { id: "debug", title: "14 · debug" },
+  { id: "i18n", title: "15 · i18n" },
+  { id: "quick_table", title: "quick table · all 14" },
+];
+
+function el(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+}
+
+const content = document.getElementById("content");
+
+function section(title, html) {
+  const s = el("section");
+  s.innerHTML = `<h2>${title}</h2>`;
+  if (typeof html === "string") s.innerHTML += html; else s.appendChild(html);
+  content.appendChild(s);
+}
+
+function code(s) { return `<code>${String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>`; }
+
+function pre(s) { return `<pre>${code(s)}</pre>`; }
+
+const indent = (s) => `<div style="margin-left:12px">${s}</div>`;
+
+// 01 MODULES
+section("01 · modules", `
+  <p>Independent toggles for every module. Disabled modules are skipped entirely during injection.</p>
+  ${pre(`{\n  "modules": {\n    "time": true,\n    "weather": false,\n    "static_rules": true,\n    "dynamic": { "time_slots": true, "turn_stage": true, "keyword": true },\n    "variance": true,\n    "expression_vector": true,\n    "fixed_signals": true,\n    "memory": false,\n    "kanban": true,\n    "translate": true,\n    "sources_blacklist": ["cron","api_server","webhook","msgraph_webhook"]\n  }\n}`)}
+  <table>
+    <thead><tr><th>Key</th><th>Type</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><code>time</code></td><td>bool</td><td>Time awareness injection</td></tr>
+      <tr><td><code>weather</code></td><td>bool</td><td>Weather context injection (requires <code>weather.location</code>)</td></tr>
+      <tr><td><code>static_rules</code></td><td>bool</td><td>Static behavioral rule injection</td></tr>
+      <tr><td><code>dynamic.time_slots</code></td><td>bool</td><td>Time-slot rules (late night / morning etc.)</td></tr>
+      <tr><td><code>dynamic.turn_stage</code></td><td>bool</td><td>Turn-stage rules based on conversation length</td></tr>
+      <tr><td><code>dynamic.keyword</code></td><td>bool</td><td>Keyword-triggered rules</td></tr>
+      <tr><td><code>variance</code></td><td>bool</td><td>Random expression variance</td></tr>
+      <tr><td><code>expression_vector</code></td><td>bool</td><td>Expression vector (also requires <code>expression_vector.enabled</code>)</td></tr>
+      <tr><td><code>fixed_signals</code></td><td>bool</td><td>Fixed signal detection (length / reply gap / daily turn count)</td></tr>
+      <tr><td><code>memory</code></td><td>bool</td><td>External memory recall (requires <code>httpx</code>)</td></tr>
+      <tr><td><code>kanban</code></td><td>bool</td><td>Project board status injection (first turn only)</td></tr>
+      <tr><td><code>translate</code></td><td>bool</td><td>Narrative translation mode</td></tr>
+      <tr><td><code>sources_blacklist</code></td><td>list</td><td>Sources that receive only time context</td></tr>
+    </tbody>
+  </table>
+  <p class="dim" style="margin-top:8px">Trusted defaults: <code>cron</code>, <code>api_server</code>, <code>webhook</code>, <code>msgraph_webhook</code></p>
+`);
+
+// 02 TIME
+section("02 · time awareness", `
+  <p>Injects the current date and time on every turn.</p>
+  ${pre(`{\n  "time": { "enabled": true, "format": "cn_full" }\n}`)}
+  <table>
+    <thead><tr><th>Parameter</th><th>Value</th><th>Output example</th></tr></thead>
+    <tbody>
+      <tr><td><code>format</code></td><td><code>en_full</code></td><td><code>2026-05-22 Fri 11:30</code></td></tr>
+    </tbody>
+  </table>
+  <p class="dim">When <code>translate</code> is enabled, time is woven into the natural-language narrative instead of a standalone line.</p>
+`);
+
+// 03 WEATHER
+section("03 · weather", `
+  <p>Real-time weather via Open-Meteo with file-based caching.</p>
+  ${pre(`{\n  "weather": {\n    "location": "Beijing",\n    "detail": "brief",\n    "cache_ttl_minutes": 30,\n    "label": "🌤"\n  }\n}`)}
+  <table>
+    <thead><tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><code>location</code></td><td>string</td><td><code>""</code></td><td>City name. Leave empty to disable injection.</td></tr>
+      <tr><td><code>detail</code></td><td>string</td><td><code>"brief"</code></td><td><code>brief</code> = temp + weather; <code>full</code> = + humidity + wind.</td></tr>
+      <tr><td><code>cache_ttl_minutes</code></td><td>int</td><td><code>30</code></td><td>Cache TTL.</td></tr>
+      <tr><td><code>label</code></td><td>string</td><td><code>"🌤"</code></td><td>Emoji prefix in direct-injection mode.</td></tr>
+    </tbody>
+  </table>
+`);
+
+// 04 STATIC RULES
+section("04 · static rules", `
+  <p>Two channels: injected every turn, or only on the first turn.</p>
+  ${pre(`{\n  "context": {\n    "rules": [ ... ],\n    "rules_first_turn_only": [ ... ]\n  }\n}`)}
+  <ul>
+    <li><code>rules</code> — injected on <strong>every turn</strong></li>
+    <li><code>rules_first_turn_only</code> — injected <strong>first turn only</strong></li>
+  </ul>
+`);
+
+// 05 DYNAMIC
+section("05 · dynamic rules", `
+  <p>Selects guidance based on time of day, conversation length, and keyword matches.</p>
+  <details open>
+    <summary>time_slots</summary>
+    ${pre(`{\n  "06:00-09:00": ["Keep your tone fresh and energetic, feel free to mention last night's rest"],\n  "09:00-12:00": ["Stay efficient but warm in your companionship"],\n  "22:00-05:00": ["Softer tone, focus on companionship, avoid bringing up work"]\n}`)}
+    <p>Keys are time ranges; values are arrays of rule text.</p>
+  </details>
+  <details open>
+    <summary>turn_stage</summary>
+    ${pre(`{\n  "first_turn": ["Session starting, keep tone fresh"],\n  "after_100": ["Deep conversation phase, tone can be more natural"],\n  "after_300": ["Deep conversation phase: expressions can be more intimate"]\n}`)}
+    <ul>
+      <li><code>first_turn</code> — first turn only</li>
+      <li><code>after_N</code> — triggered when turn count >= N; largest reached wins</li>
+    </ul>
+  </details>
+  <details open>
+    <summary>keyword (regex triggered)</summary>
+    ${pre(`[\n  { "pattern": "code|bug|architecture", "rules": ["Switch to technical analysis mode"] },\n  { "pattern": "tired|exhausted|sleepy",   "rules": ["Care mode: softer tone"] }\n]`)}
+    <p>All matching entries fire simultaneously (not limited to a single hit).</p>
+  </details>
+`);
+
+// 06 EXPRESSION VECTOR
+section("06 · expression vector", `
+  <p>Tracks conversation topic distribution across dimensions and guides expression style.</p>
+  ${pre(`{\n  "expression_vector": {\n    "enabled": true,\n    "reset": "session",\n    "storage_path": "state/expression_vector.json",\n    "dimensions": {\n      "technical": {\n        "label": "Technical Discussion",\n        "keywords_path": "keywords/technical.json",\n        "score_rules": [1, -0.5, 2, 0.95]\n      }\n    },\n    "score_rules": { "default": [1, -0.5, 1, 0.95] }\n  }\n}`)}
+  <table>
+    <thead><tr><th>Field</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><code>enabled</code></td><td>Enable/disable the vector module</td></tr>
+      <tr><td><code>reset</code></td><td><code>session</code> / <code>daily</code> / <code>none</code></td></tr>
+      <tr><td><code>storage_path</code></td><td>Persistence file</td></tr>
+      <tr><td><code>dimensions.*.keywords_path</code></td><td>Dimension keyword vocabulary JSON</td></tr>
+      <tr><td><code>dimensions.*.score_rules</code></td><td><code>[hit_bonus, miss_penalty, weight, decay_factor]</code></td></tr>
+      <tr><td><code>score_rules</code></td><td>Optional global defaults for dimensions</td></tr>
+    </tbody>
+  </table>
+`);
+
+// 07 FIXED SIGNALS
+section("07 · fixed signals", `
+  <p>Automatic detection from the message itself.</p>
+  ${indent(`<details open><summary>message_length</summary>${pre(`{\n  "message_length": { "enabled": true, "threshold": 50 }\n}`)}<p>Injects a brevity hint when user message is shorter than <code>threshold</code>.</p></details>`)}
+  ${indent(`<details open><summary>reply_gap</summary>${pre(`{\n  "reply_gap": { "enabled": true, "threshold_minutes": 30 }\n}`)}<p>Welcome-back hint after the user returns after <code>threshold_minutes</code>.</p></details>`)}
+  ${indent(`<details open><summary>daily_turn_count</summary>${pre(`{\n  "daily_turn_count": {\n    "enabled": true,\n    "thresholds": { "morning": 10, "deep_companionship": 50 },\n    "storage_path": "state/daily_turn_count.json"\n  }\n}`)}<p>Accumulates daily turns; thresholds inject matching rules at each named value.</p></details>`)}
+`);
+
+// 08 VARIANCE
+section("08 · variance", `
+  <p>Probabilistic character quirks, body language, catchphrases.</p>
+  ${pre(`{\n  "variance": {\n    "body_language": {\n      "probability": 0.5,\n      "variants": [\n        "Unconsciously rubs the back of the neck — a nervous habit of the character",\n        "Taps fingers twice on the desk, then stops"\n      ]\n    },\n    "catchphrase": {\n      "probability": 0.3,\n      "variants": [\n        "Today's catchphrase: Let's leave it at that~",\n        "Today's catchphrase: That makes sense"\n      ]\n    }\n  }\n}`)}
+  <ul>
+    <li><code>probability</code> — trigger chance per turn (0–1)</li>
+    <li><code>variants</code> — one selected at random when triggered</li>
+    <li>Entries must be self-contained sentences</li>
+  </ul>
+`);
+
+// 09 MEMORY
+section("09 · memory", `
+  <p>External memory recall over HTTP POST.</p>
+  ${pre(`{\n  "memory": { "enabled": false, "api_url": "", "max_results": 3 }\n}`)}
+  <ul>
+    <li><code>api_url</code> — POST endpoint for memory queries (expects <code>{"query":"…","limit":N}</code>)</li>
+    <li><code>max_results</code> — query limit per call</li>
+  </ul>
+`);
+
+// 10 KANBAN
+section("10 · kanban", `
+  <p>First-turn project board injection.</p>
+  ${pre(`{\n  "project": {\n    "enabled": false,\n    "kanban_path": "/path/to/your/kanban/directory",\n    "label": "📋 Project Status:"\n  }\n}`)}
+  <ul>
+    <li><code>kanban_path</code> — path to a directory with project docs</li>
+    <li><code>label</code> — prefix text</li>
+  </ul>
+`);
+
+// 11 GUARD
+section("11 · guard", `
+  <p>Tool-call safety: outright block or require confirmation.</p>
+  ${pre(`{\n  "guard": {\n    "enabled": true,\n    "rules": {\n      "blocked": [ { "pattern": "rm -rf", "reason": "Recursive force delete has been blocked" } ],\n      "require_confirmation": [\n        { "pattern": "sudo", "reason": "sudo operations require user confirmation" },\n        { "pattern": "git push.*--force", "reason": "Force push requires user confirmation" }\n      ]\n    },\n    "audit": { "enabled": true, "log_path": "~/.hermes/profiles/default/audit.log" }\n  }\n}`)}
+`);
+
+// 12 TRANSLATE
+section("12 · translate", `
+  <p>Toggles narrative translation: emoji-prefixed directives become a single natural-language paragraph.</p>
+  ${pre(`{ "modules": { "translate": true } }`)}
+  <ul>
+    <li>Off → LLM sees <code>☀️ Morning — keep tone fresh</code></li>
+    <li>On → LLM sees <code>"It is Friday morning, we have talked for 165 turns today..."</code></li>
+  </ul>
+`);
+
+// 13 SOURCE FILTER
+section("13 · source filter", `
+  <p>Sources in <code>sources_blacklist</code> receive only time context; they do not participate in turn counting, dynamic rules, or personality injection.</p>
+  ${pre(`{\n  "modules": { "sources_blacklist": ["cron","api_server","webhook","msgraph_webhook"] }\n}`)}
+`);
+
+// 14 DEBUG
+section("14 · debug", `
+  <p>Appends an injection breakdown to the LLM output via <code>transform_llm_output</code>.</p>
+  ${pre(`{\n  "modules": { "debug": { "enabled": true, "detail": "detailed" } }\n}`)}
+  <table>
+    <thead><tr><th>Parameter</th><th>Value</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><code>enabled</code></td><td>bool</td><td>Enable debug output</td></tr>
+      <tr><td><code>detail</code></td><td><code>"basic"</code> / <code>"detailed"</code></td><td><code>detailed</code> shows full breakdown (time slot, turn stage, expression vector scores, fixed signals, variance hits)</td></tr>
+    </tbody>
+  </table>
+`);
+
+// 15 I18N
+section("15 · i18n", `
+  <p>Bilingual text support via locale files.</p>
+  ${pre(`{ "locales": "en" }`)}
+  <p class="dim">Built-in languages: <code>en.json</code> and <code>zh.json</code>.</p>
+`);
+
+// QUICK TABLE
+section("quick table · all 14", `
+  <table>
+    <thead><tr><th>#</th><th>Module</th><th>Config key</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>modules</td><td><code>modules</code></td><td>Independent toggles for all modules</td></tr>
+      <tr><td>2</td><td>time awareness</td><td><code>time</code></td><td>Current date/time each turn; <code>cn_full</code> format</td></tr>
+      <tr><td>3</td><td>weather</td><td><code>weather</code></td><td>Open-Meteo weather with file-based caching</td></tr>
+      <tr><td>4</td><td>static rules</td><td><code>context</code></td><td><code>rules</code> + <code>rules_first_turn_only</code></td></tr>
+      <tr><td>5</td><td>dynamic rules</td><td><code>dynamic</code></td><td>time_slots / turn_stage / keyword triggers</td></tr>
+      <tr><td>6</td><td>expression vector</td><td><code>expression_vector</code></td><td>Multi-dimensional topic tracking with configurable <code>score_rules</code></td></tr>
+      <tr><td>7</td><td>fixed signals</td><td><code>fixed_signals</code></td><td>message_length / reply_gap / daily_turn_count</td></tr>
+      <tr><td>8</td><td>variance</td><td><code>variance</code></td><td>Probabilistic body language / catchphrases / quirks</td></tr>
+      <tr><td>9</td><td>guard</td><td><code>guard</code></td><td>Block / require_confirmation tool rules + audit logging</td></tr>
+      <tr><td>10</td><td>translate</td><td><code>translate</code></td><td>Converts internal rules into natural-language self-narrative</td></tr>
+      <tr><td>11</td><td>source filter</td><td><code>sources_blacklist</code></td><td>Excludes non-conversational sources from persona</td></tr>
+      <tr><td>12</td><td>debug</td><td><code>debug</code></td><td>Appends injection breakdown (basic / detailed)</td></tr>
+      <tr><td>13</td><td>i18n</td><td><code>locales</code></td><td>Multi-language support via locale JSON files</td></tr>
+      <tr><td>14</td><td>kanban</td><td><code>project</code></td><td>First-turn project board status injection</td></tr>
+    </tbody>
+  </table>
+`);
+
+// NAV
+const nav = document.getElementById("nav");
+SECTIONS.forEach(s => {
+  const btn = document.createElement("button");
+  btn.textContent = s.title;
+  btn.onclick = () => {
+    const target = document.getElementById(s.id);
+    if (!target) return;
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  nav.appendChild(btn);
+});
+
+// Activate first
+if (nav.firstChild) nav.firstChild.classList.add("active");
+</script>
+</body>
+</html>
